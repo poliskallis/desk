@@ -1,0 +1,3865 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POLIS DECK — Live Jingle & Audio Pad Player</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090c12;
+      color: #f1f5f9;
+      user-select: none;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f131d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #28334a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4b6b;
+    }
+    /* Light Theme Overrides */
+    html.light body {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    html.light ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    html.light ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+    }
+    html.light header,
+    html.light #tabNavBar {
+      background-color: rgba(255, 255, 255, 0.96) !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.light #playlistNameDisplay,
+    html.light #textViewerTitle,
+    html.light #editModalHeading {
+      color: #0f172a !important;
+    }
+    html.light #textViewerPanel {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.light #textViewerPanel > div:first-child,
+    html.light #textViewerPanel > div:nth-child(2),
+    html.light #textViewerPanel > div:last-child {
+      background-color: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+    html.light #textViewerPanel > div:nth-child(3) {
+      background-color: #ffffff !important;
+    }
+    html.light #padTextEditor {
+      color: #0f172a !important;
+    }
+    html.light #padTextEditor::placeholder {
+      color: #64748b !important;
+    }
+    html.light .pad-empty-slot {
+      background-color: rgba(255, 255, 255, 0.85) !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.light .pad-empty-slot:hover {
+      background-color: #e2e8f0 !important;
+    }
+    html.light #globalSearchInput,
+    html.light #rowsInput,
+    html.light #colsInput {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    @keyframes blinkActivePad {
+      0%, 100% {
+        box-shadow: 0 0 0 2.5px #34d399, 0 0 18px rgba(52, 211, 153, 0.85);
+        filter: brightness(1.18);
+      }
+      50% {
+        box-shadow: 0 0 0 2.5px #fbbf24, 0 0 6px rgba(251, 191, 36, 0.25);
+        filter: brightness(0.76);
+      }
+    }
+    .pad-playing {
+      animation: blinkActivePad 0.85s infinite ease-in-out !important;
+      z-index: 5;
+    }
+    .pad-touch-ready {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP COMMAND & TRANSPORT HEADER -->
+  <header class="bg-[#0e121b]/95 backdrop-blur-md border-b border-slate-800/90 sticky top-0 z-30 shadow-xl">
+    <div class="max-w-[1920px] mx-auto px-3 py-2 flex flex-col gap-1.5">
+
+      <!-- Row 1: Brand, XML & High-Speed Folder Scan Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="bg-gradient-to-br from-sky-500 to-indigo-600 px-3 py-1.5 rounded-xl font-black tracking-wide text-white text-sm flex items-center gap-2 shadow-lg shadow-sky-500/20">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <path d="M17.5 14v7M14 17.5h7" stroke-linecap="round" />
+            </svg>
+            <span>POLIS DECK</span>
+          </div>
+          <div class="hidden sm:flex flex-col leading-tight">
+            <span id="playlistNameDisplay" class="text-xs font-bold text-slate-200 truncate max-w-[240px]">JinglePlaylist.xml</span>
+            <span id="poolStatsDisplay" class="text-[11px] font-mono-num text-slate-400">0 / 0 Audios verknüpft (Pool: 0)</span>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <label class="cursor-pointer bg-slate-800/90 hover:bg-slate-700 text-sky-300 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition" title="Bestehende JinglePlaylist XML-Datei laden">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12L8 8m4-4l4 4" />
+            </svg>
+            <span>XML Import</span>
+            <input type="file" id="xmlFileInput" accept=".xml,text/xml,application/xml,*/*" class="hidden" />
+          </label>
+
+          <button id="exportXmlBtn" class="bg-slate-800/90 hover:bg-slate-700 text-emerald-300 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition" title="Bereinigte XML-Datei mit aktualisierten Pfaden speichern">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 16V4m0 12l-4-4m4 4l4-4" />
+            </svg>
+            <span>XML Export</span>
+          </button>
+
+          <button id="scanFolderBtn" class="bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-sky-600/25 transition" title="Musik- & Text-Hauptordner inkl. aller Unterordner scannen">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+            </svg>
+            <span>Ordner Auto-Scan</span>
+          </button>
+          <input type="file" id="folderFallbackInput" webkitdirectory directory multiple class="hidden" />
+
+          <button id="rematchBtn" class="bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition" title="Alle Buttons erneut mit den gescannten Audios & Texten abgleichen">
+            <span>↻ Abgleichen</span>
+          </button>
+
+          <label class="cursor-pointer bg-slate-800/90 hover:bg-slate-700 text-indigo-300 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition" title="Einzelne Audio- oder Textdateien hinzufügen">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-2v13M9 19a2 2 0 11-4 0 2 2 0 014 0zm12-2a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+            <span>+ Dateien</span>
+            <input type="file" id="multiAudioInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.txt,.rtf,.docx,.doc,.md,.lrc" multiple class="hidden" />
+          </label>
+
+          <button id="openReportBtn" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition" title="Auto-Match Report & Pfad-Reparatur öffnen">
+            <span>Report</span>
+            <span id="reportBadgeCount" class="bg-amber-500 text-slate-950 font-mono-num text-[10px] px-1.5 py-0.2 rounded-md font-extrabold">0</span>
+          </button>
+
+          <button id="toggleTextPanelBtn" class="bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/40 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition" title="Text- & Teleprompter-Fenster ein-/ausblenden">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Text-Ansicht</span>
+          </button>
+
+          <button id="themeToggleBtn" class="bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition" title="Zwischen Dunkel- und Hell-Modus wechseln">
+            <span id="themeToggleLabel">☀ Hell</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Global Search, Grid Size, Playback Mode, Fade All, Stop All & Master Volume -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/70">
+        <!-- Global Search across all tabs -->
+        <div class="relative flex-1 min-w-[180px] max-w-sm">
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" stroke-linecap="round" />
+          </svg>
+          <input
+            type="text"
+            id="globalSearchInput"
+            placeholder="Suche über alle Tabs..."
+            class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-sky-500 rounded-xl pl-8 pr-7 py-1 text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
+          />
+          <button id="clearSearchBtn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
+          <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-1 bg-[#141926] border border-slate-700 rounded-xl shadow-2xl max-h-72 overflow-y-auto z-50 divide-y divide-slate-800"></div>
+        </div>
+
+        <!-- Grid Dimensions -->
+        <div class="flex items-center gap-1 bg-slate-900/80 border border-slate-800 rounded-xl px-2 py-1 text-xs">
+          <span class="text-slate-400">Raster:</span>
+          <input type="number" id="rowsInput" min="1" max="20" value="10" class="w-10 bg-slate-800 text-center font-mono-num font-bold rounded-md py-0.5 text-slate-100 border border-slate-700" />
+          <span class="text-slate-500">×</span>
+          <input type="number" id="colsInput" min="1" max="16" value="9" class="w-10 bg-slate-800 text-center font-mono-num font-bold rounded-md py-0.5 text-slate-100 border border-slate-700" />
+        </div>
+
+        <!-- Playback Mode, Live Pitch, Fade & Stop -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="playModeToggleBtn" class="bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-xl text-xs font-bold transition" title="Einzelmodus (stoppt vorherigen Track) oder Overlap-Modus">
+            Modus: SINGLE
+          </button>
+
+          <!-- Live Pitch Control (- / Reset / + Semitones without tempo change) -->
+          <div class="flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 rounded-xl px-1.5 py-0.5 text-xs" title="Live-Tonhöhe (Halbtöne) ändern ohne Tempo-Änderung">
+            <span class="text-[11px] text-slate-400 font-semibold pl-1">Pitch:</span>
+            <button id="livePitchDownBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-100 px-2 py-0.5 rounded-lg font-mono-num font-extrabold transition">−</button>
+            <button id="livePitchResetBtn" type="button" class="bg-slate-800/80 hover:bg-slate-700 text-sky-300 px-1.5 py-0.5 rounded font-mono-num text-[11px] font-bold min-w-[42px] text-center transition" title="Klicken zum Zurücksetzen auf 0 ST">0 ST</button>
+            <button id="livePitchUpBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-100 px-2 py-0.5 rounded-lg font-mono-num font-extrabold transition">+</button>
+          </div>
+
+          <button id="fadeAllBtn" class="bg-amber-600/25 hover:bg-amber-600/40 text-amber-200 border border-amber-500/40 px-2.5 py-1 rounded-xl text-xs font-bold transition">
+            Fade Out
+          </button>
+
+          <button id="stopAllBtn" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-1 rounded-xl text-xs font-extrabold shadow-md shadow-rose-600/30 transition">
+            ■ STOP ALL
+          </button>
+        </div>
+
+        <!-- Master Volume -->
+        <div class="flex items-center gap-2 bg-slate-900/80 border border-slate-800 rounded-xl px-2.5 py-1 text-xs">
+          <span class="text-slate-400 font-semibold">Master</span>
+          <input type="range" id="masterVolumeSlider" min="0" max="100" value="100" class="w-20 sm:w-24 cursor-pointer" />
+          <span id="masterVolumeLabel" class="font-mono-num font-bold text-sky-300 w-9 text-right">100%</span>
+        </div>
+      </div>
+
+      <!-- Import / Auto-Scan Guidance Banner -->
+      <div id="importStatusBanner" class="hidden bg-sky-950/70 border border-sky-500/40 rounded-xl px-3 py-1.5 text-xs text-sky-100 flex items-center justify-between gap-2">
+        <span id="importStatusText"></span>
+        <button id="closeBannerBtn" class="text-sky-300 hover:text-white font-bold px-1">✕</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TAB NAVIGATION BAR (PINNABLE / STICKY / MULTI-ROW WRAP & MATRIX OVERLAY) -->
+  <nav id="tabNavBar" class="bg-[#0b0e16]/95 backdrop-blur-md border-b border-slate-800/90 px-3 py-1.5 sticky top-[88px] z-20 shadow-md transition-all">
+    <div class="max-w-[1920px] mx-auto flex items-start gap-2">
+      <div class="flex items-center gap-1 shrink-0 pt-0.5">
+        <button id="pinTabsBtn" class="bg-sky-600/25 text-sky-300 border border-sky-500/50 hover:bg-sky-600/35 px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shrink-0 transition" title="Kategorien-Leiste oben fixieren oder beim Scrollen mitlaufen lassen">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+          </svg>
+          <span id="pinTabsLabel">PIN: AN</span>
+        </button>
+
+        <button id="toggleTabWrapBtn" class="bg-emerald-600/25 text-emerald-200 border border-emerald-500/50 hover:bg-emerald-600/35 px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shrink-0 transition" title="Zwischen kompakter Mehrzeilen-Ansicht (alle Kategorien sichtbar) und 1-Zeilen-Scroll-Leiste wechseln">
+          <span id="toggleTabWrapLabel">☰ Alle Zeilen</span>
+        </button>
+
+        <button id="openCategoryMatrixBtn" class="bg-indigo-600/25 text-indigo-200 border border-indigo-500/50 hover:bg-indigo-600/35 px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shrink-0 transition" title="Große Kategorien-Übersicht mit Schnellsuche öffnen">
+          <span>⊞</span>
+          <span id="categoryMatrixCountLabel">Alle (1)</span>
+        </button>
+      </div>
+
+      <div id="tabsContainer" class="flex-1 flex flex-wrap items-center gap-1 min-w-0">
+        <!-- Tabs rendered dynamically -->
+      </div>
+    </div>
+  </nav>
+
+  <!-- ALL CATEGORIES MATRIX OVERLAY MODAL -->
+  <div id="categoryMatrixModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-[#121724] border border-slate-700 rounded-2xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#0d111b] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="bg-indigo-600/30 text-indigo-200 border border-indigo-500/40 px-2 py-0.5 rounded-lg text-xs font-extrabold">⊞</span>
+          <div>
+            <h2 id="categoryMatrixHeading" class="text-sm font-extrabold text-white">Alle Kategorien (1)</h2>
+            <p class="text-[11px] text-slate-400">Direktwahl per Klick — oder Kategorie-Name tippen zum Filtern</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+          <div class="relative flex-1 sm:w-64">
+            <input
+              type="text"
+              id="categoryMatrixFilterInput"
+              placeholder="Kategorie filtern..."
+              class="w-full bg-slate-900 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
+            />
+            <button id="clearCategoryFilterBtn" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
+          </div>
+          <button id="closeCategoryMatrixBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">Schließen ✕</button>
+        </div>
+      </div>
+
+      <div id="categoryMatrixGrid" class="flex-1 overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 content-start">
+        <!-- Category matrix cards rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE: COMPACT PAD MATRIX + SYNCHRONIZED TELEPROMPTER TEXT VIEWER -->
+  <main class="flex-1 p-2 sm:p-2.5 max-w-[1920px] w-full mx-auto flex flex-col lg:flex-row gap-2.5 items-stretch">
+    <!-- Left / Main: Compact Pad Matrix -->
+    <div id="padMatrixWrapper" class="flex-1 min-w-0">
+      <div id="padGrid" class="grid gap-1">
+        <!-- Pads rendered dynamically -->
+      </div>
+    </div>
+
+    <!-- Right: Synchronized Text / Script / Lyrics Viewer with Teleprompter Auto-Scroll -->
+    <aside id="textViewerPanel" class="w-full lg:w-[370px] xl:w-[420px] shrink-0 bg-[#111623] border border-slate-800 rounded-2xl flex flex-col shadow-2xl overflow-hidden lg:sticky lg:top-[132px] lg:max-h-[calc(100vh-144px)]">
+      <!-- Panel Header -->
+      <div class="px-3 py-2 bg-[#0d111b] border-b border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 text-[10px] font-mono-num text-slate-400">
+            <span id="textViewerPadBadge" class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-bold">Demo-Deck · #1</span>
+            <span id="textViewerFileBadge" class="truncate text-indigo-300"></span>
+          </div>
+          <h3 id="textViewerTitle" class="text-xs font-extrabold text-white truncate mt-0.5">Kein Pad ausgewählt</h3>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="savePadTextBtn" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded-lg text-[10px] font-bold transition">Speichern</button>
+          <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 px-2 py-1 rounded-lg text-[10px] font-bold transition" title="Textdatei (.txt/.rtf/.docx) diesem Pad zuordnen">
+            +TXT
+            <input type="file" id="singlePadTextInput" accept=".txt,.rtf,.docx,.doc,.md,.lrc" class="hidden" />
+          </label>
+          <button id="textFontDecBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-1 rounded-lg text-[11px] font-bold min-w-[44px] transition" title="Schrift kleiner">A-</button>
+          <button id="textFontIncBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-1 rounded-lg text-[11px] font-bold min-w-[44px] transition" title="Schrift größer">A+</button>
+          <button id="textThemeToggleBtn" class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-2 py-1 rounded-lg text-[10px] font-bold transition" title="Belichtung Dunkel / Hell umschalten">☀ Hell</button>
+          <button id="textFullscreenBtn" class="bg-sky-600/25 hover:bg-sky-600/40 text-sky-200 border border-sky-500/40 px-2 py-1 rounded-lg text-[10px] font-bold transition" title="Text-Anzeige im Vollbild öffnen">⛶ Vollbild</button>
+        </div>
+      </div>
+
+      <!-- Teleprompter Auto-Scroll Controls Bar -->
+      <div class="px-3 py-1.5 bg-[#131926] border-b border-slate-800/90 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1.5">
+          <button id="autoScrollToggleBtn" class="bg-emerald-600/25 text-emerald-200 border border-emerald-500/50 hover:bg-emerald-600/35 font-bold px-2 py-1 rounded-lg flex items-center gap-1.5 transition" title="Automatischen Teleprompter-Bildlauf starten oder pausieren">
+            <span id="autoScrollDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="autoScrollLabel">Auto-Scroll: AN</span>
+          </button>
+          <button id="autoScrollResetBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold px-2 py-1 rounded-lg transition" title="Text wieder nach ganz oben scrollen (mit 10s Start-Verzögerung)">
+            Top
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <span>Tempo:</span>
+          <input type="range" id="autoScrollSpeedSlider" min="1" max="10" value="2" class="w-16 cursor-pointer" title="Scroll-Geschwindigkeit (1 = extrem langsam)" />
+          <span id="autoScrollSpeedVal" class="font-mono-num text-sky-300 font-bold w-4 text-right">2</span>
+        </div>
+      </div>
+
+      <!-- Editable / Readable Text Area -->
+      <div class="flex-1 flex flex-col p-3 bg-[#0f131d] min-h-[240px] lg:min-h-0">
+        <textarea
+          id="padTextEditor"
+          placeholder="Klicke auf ein Pad, um den zugehörigen Text anzuzeigen — oder starte 'Ordner Auto-Scan' über deinen TEXT WORD / Musik-Ordner, damit alle .txt / .rtf / .docx Dateien automatisch den passenden Buttons zugeordnet werden."
+          style="font-size: 16px;"
+          class="w-full h-full flex-1 bg-transparent text-slate-100 leading-relaxed resize-none focus:outline-none selection:bg-sky-500/40 font-sans"
+        ></textarea>
+      </div>
+
+      <!-- Footer Info -->
+      <div class="px-3 py-1.5 bg-[#0d111b] border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+        <span id="textPoolStats">0 Textdateien im Pool</span>
+        <span class="text-slate-500">Auto-Sync & Auto-Scroll</span>
+      </div>
+    </aside>
+  </main>
+
+  <!-- SCAN PROGRESS MODAL -->
+  <div id="scanProgressModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[#141a29] border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400">
+          <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-white text-sm">Ordner Auto-Scan & Indizierung</h3>
+          <p id="scanStatusText" class="text-xs text-slate-400">Durchsuche Verzeichnisse...</p>
+        </div>
+      </div>
+      <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-2">
+        <div id="scanProgressBar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-150" style="width: 15%"></div>
+      </div>
+      <div class="flex justify-between text-[11px] font-mono-num text-slate-400">
+        <span id="scanFileCounter">0 Dateien gefunden</span>
+        <span id="scanFolderCounter">0 Ordner</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTO-MATCH REPORT & PATH REPAIR MODAL -->
+  <div id="reportModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-[#121724] border border-slate-700 rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-[#0d111b] border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold text-white">Auto-Matching Report & Pfad-Reparatur</h2>
+          <p class="text-xs text-slate-400">Übersicht aller erkannten, unscharf verknüpften und fehlenden Audio- & Textdateien</p>
+        </div>
+        <button id="closeReportModalBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-xl text-xs font-bold">Schließen ✕</button>
+      </div>
+
+      <!-- Summary Cards & Controls -->
+      <div class="p-4 bg-[#151b2b] border-b border-slate-800 flex flex-col gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div class="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-2">
+            <div id="repExactCount" class="text-lg font-black font-mono-num text-emerald-400">0</div>
+            <div class="text-[11px] text-emerald-200/80">Exakt verknüpft</div>
+          </div>
+          <div class="bg-sky-950/40 border border-sky-500/30 rounded-xl p-2">
+            <div id="repNormCount" class="text-lg font-black font-mono-num text-sky-400">0</div>
+            <div class="text-[11px] text-sky-200/80">Normalisiert / Fuzzy</div>
+          </div>
+          <div class="bg-amber-950/40 border border-amber-500/30 rounded-xl p-2">
+            <div id="repMissingCount" class="text-lg font-black font-mono-num text-amber-400">0</div>
+            <div class="text-[11px] text-amber-200/80">Audio fehlt</div>
+          </div>
+          <div class="bg-indigo-950/40 border border-indigo-500/30 rounded-xl p-2">
+            <div id="repTextCount" class="text-lg font-black font-mono-num text-indigo-400">0</div>
+            <div class="text-[11px] text-indigo-200/80">Texte verknüpft</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Filter Tabs -->
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button data-report-filter="all" class="report-filter-btn bg-sky-600 text-white px-2.5 py-1 rounded-lg font-bold">Alle</button>
+            <button data-report-filter="missing" class="report-filter-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-1 rounded-lg font-semibold">Nur Fehlende</button>
+            <button data-report-filter="fuzzy" class="report-filter-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-1 rounded-lg font-semibold">Normalisiert / Fuzzy</button>
+            <button data-report-filter="exact" class="report-filter-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-1 rounded-lg font-semibold">Exakt</button>
+          </div>
+
+          <!-- Windows Base Path Repair & CSV Export -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1 text-xs">
+              <span class="text-slate-400">Windows-Basispfad:</span>
+              <input type="text" id="windowsBasePathInput" value="C:\Users\Polis Kallis\Music\" class="bg-transparent text-slate-100 font-mono-num w-44 sm:w-56 focus:outline-none" />
+            </div>
+            <button id="applyBasePathBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition">Pfade aktualisieren</button>
+            <button id="exportCsvBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition">CSV Export</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Report Table -->
+      <div class="flex-1 overflow-auto p-3">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-2 px-2">Tab / Pad</th>
+              <th class="py-2 px-2">XML Titel</th>
+              <th class="py-2 px-2">Status</th>
+              <th class="py-2 px-2">Verknüpfte Audio-Datei</th>
+              <th class="py-2 px-2">Verknüpfter Text</th>
+              <th class="py-2 px-2 text-right">Aktion</th>
+            </tr>
+          </thead>
+          <tbody id="reportTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAD EDIT MODAL -->
+  <div id="editPadModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[#141926] border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 id="editModalHeading" class="text-sm font-extrabold text-white">Pad bearbeiten</h3>
+        <button id="closeEditModalBtn" class="text-slate-400 hover:text-white font-bold text-sm">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="sm:col-span-2">
+          <label class="block text-slate-400 mb-1">Titel</label>
+          <input type="text" id="editTitleInput" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 focus:border-sky-500 focus:outline-none" />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label class="block text-slate-400 mb-1">XML Dateipfad (&lt;FilePath&gt;)</label>
+          <div class="flex items-center gap-1.5">
+            <input type="text" id="editFilePathInput" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono-num text-slate-100 focus:border-sky-500 focus:outline-none" />
+            <label class="cursor-pointer bg-sky-600/25 hover:bg-sky-600/40 text-sky-200 border border-sky-500/40 px-2.5 py-1.5 rounded-xl font-bold shrink-0 transition" title="Audiodatei direkt für dieses Feld auswählen">
+              📁 Song wählen
+              <input type="file" id="editPadDirectAudioInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" class="hidden" />
+            </label>
+          </div>
+          <div id="editLinkedFileStatus" class="text-[11px] font-mono-num text-emerald-400 mt-1 hidden"></div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Pad-Farbe</label>
+          <input type="color" id="editPanelColorInput" value="#1e293b" class="w-full h-9 bg-slate-900 border border-slate-700 rounded-xl cursor-pointer" />
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Text-Farbe</label>
+          <input type="color" id="editTextColorInput" value="#ffffff" class="w-full h-9 bg-slate-900 border border-slate-700 rounded-xl cursor-pointer" />
+        </div>
+
+        <!-- Visual & Fine-Grained Song Start (Cue Point) Section -->
+        <div class="sm:col-span-2 bg-slate-900/85 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="font-bold text-sky-300">Song-Anfang / Cue-Point (Wellenform)</label>
+            <div class="flex items-center gap-1.5">
+              <div class="flex items-center bg-slate-950 border border-slate-800 rounded-md overflow-hidden text-[10px] font-mono-num">
+                <button type="button" id="waveZoomOutBtn" class="px-1.5 py-0.5 hover:bg-slate-800 text-slate-300" title="Herauszoomen">−</button>
+                <span id="waveZoomLabel" class="px-1.5 py-0.5 text-sky-300 font-bold">1×</span>
+                <button type="button" id="waveZoomInBtn" class="px-1.5 py-0.5 hover:bg-slate-800 text-slate-300" title="Anfang vergrößern (Zoom)">+</button>
+              </div>
+              <span id="editStartSecDisplay" class="font-mono-num text-xs font-extrabold text-emerald-300 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-md">0.00 s</span>
+            </div>
+          </div>
+
+          <!-- Interactive Waveform Canvas -->
+          <div class="relative w-full h-24 bg-[#080b12] border border-slate-800 rounded-lg overflow-hidden select-none">
+            <canvas id="cueWaveformCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+            <div id="cueWaveformStatus" class="absolute inset-0 flex items-center justify-center text-[11px] text-slate-400 pointer-events-none">
+              Lade Wellenform...
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input type="range" id="editStartRangeSlider" min="0" max="60000" step="50" value="0" class="flex-1 cursor-pointer" />
+            <span id="editTrackTotalDurDisplay" class="font-mono-num text-[11px] text-slate-400">00:00</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+            <div class="flex items-center gap-1">
+              <button type="button" data-cue-nudge="-1000" class="cue-nudge-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded-lg font-mono-num font-bold">-1.0s</button>
+              <button type="button" data-cue-nudge="-100" class="cue-nudge-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded-lg font-mono-num font-bold">-0.1s</button>
+              <button type="button" data-cue-nudge="100" class="cue-nudge-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded-lg font-mono-num font-bold">+0.1s</button>
+              <button type="button" data-cue-nudge="1000" class="cue-nudge-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded-lg font-mono-num font-bold">+1.0s</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="previewCueBtn" class="bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 border border-emerald-500/40 px-2.5 py-1 rounded-lg font-bold transition">▶ Ab Start testen</button>
+              <button type="button" id="captureCueNowBtn" class="hidden bg-amber-600/30 hover:bg-amber-600/45 text-amber-200 border border-amber-500/40 px-2.5 py-1 rounded-lg font-bold transition" title="Aktuelle Wiedergabeposition als Song-Anfang setzen">Hier setzen</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">StartTime (ms)</label>
+          <input type="number" id="editStartTimeInput" min="0" step="50" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono-num text-slate-100" />
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">EndTime (ms, -1 = Ende)</label>
+          <input type="number" id="editEndTimeInput" value="-1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono-num text-slate-100" />
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Standard-Pitch (Halbtöne -6 bis +6)</label>
+          <input type="number" id="editPitchInput" min="-12" max="12" step="1" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono-num text-slate-100" />
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Lautstärke / Amplify (%)</label>
+          <input type="number" id="editAmplifyInput" min="0" max="200" value="100" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono-num text-slate-100" />
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Tastatur-Shortcut</label>
+          <input type="text" id="editShortcutInput" placeholder="z.B. F1, 1, A" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono-num text-slate-100" />
+        </div>
+
+        <div class="sm:col-span-2 flex items-center gap-4 pt-1">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="editLoopCheckbox" class="rounded bg-slate-900 border-slate-700" />
+            <span class="text-slate-300">Endlosschleife (Loop)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="editGlobalFadeCheckbox" class="rounded bg-slate-900 border-slate-700" />
+            <span class="text-slate-300">Als Global-Fade-Button nutzen</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+        <button id="deletePadBtn" class="bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/40 px-3 py-1.5 rounded-xl text-xs font-bold">Pad leeren</button>
+        <div class="flex items-center gap-2">
+          <button id="cancelEditPadBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-xl text-xs font-bold">Abbrechen</button>
+          <button id="saveEditPadBtn" class="bg-sky-600 hover:bg-sky-500 text-white px-4 py-1.5 rounded-xl text-xs font-bold">Speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASSIGN IMPORTED FILES TO TARGET PAD MODAL -->
+  <div id="assignFileModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[#141926] border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 class="text-sm font-extrabold text-white">Importierte Datei(en) einem Button zuordnen</h3>
+        <button id="closeAssignModalBtn" class="text-slate-400 hover:text-white font-bold text-sm">✕</button>
+      </div>
+
+      <div class="text-xs space-y-3">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-slate-400 text-[11px] mb-1">Ausgewählte Datei(en):</div>
+          <div id="assignFilesSummary" class="font-mono-num text-sky-300 font-bold max-h-24 overflow-y-auto space-y-0.5"></div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Ziel-Kategorie / Tab</label>
+          <select id="assignTargetTabSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 focus:border-sky-500 focus:outline-none"></select>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Ziel-Button (Start-Position)</label>
+          <select id="assignTargetPadSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono-num text-slate-100 focus:border-sky-500 focus:outline-none"></select>
+        </div>
+
+        <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+          <input type="checkbox" id="assignAutoNextCheckbox" checked class="rounded bg-slate-900 border-slate-700" />
+          <span>Bei mehreren Dateien fortlaufend auf die nächsten Buttons setzen</span>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+        <button id="cancelAssignModalBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-xl text-xs font-bold">Nur in Pool legen</button>
+        <button id="confirmAssignModalBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-xl text-xs font-bold">Auf Button setzen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // POLIS DECK — LIVE JINGLE & AUDIO PAD PLAYER + SYNCHRONIZED TELEPROMPTER
+    // =========================================================================
+
+    const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'wma', 'opus', 'webm']);
+    const TEXT_EXTENSIONS = new Set(['txt', 'rtf', 'docx', 'doc', 'md', 'lrc']);
+
+    const state = {
+      playlistFileName: 'JinglePlaylist.xml',
+      rows: 10,
+      cols: 9,
+      totalTabs: 40,
+      panels: [],
+      activeTabIndex: 0,
+      overlapMode: false,
+      masterVolume: 1.0,
+      livePitchSemitones: 0,
+      activePlaybacks: new Map(),
+      // Indexed file pools for O(1) exact/normalized lookup & fuzzy matching
+      audioExactMap: new Map(),
+      audioNormMap: new Map(),
+      audioAllList: [],
+      textExactMap: new Map(),
+      textNormMap: new Map(),
+      textAllList: [],
+      // UI & Teleprompter state
+      selectedTextPad: null,
+      textFontSize: 16,
+      textPanelVisible: true,
+      textFullscreen: false,
+      lightMode: false,
+      tabsPinned: true,
+      tabsWrapped: true,
+      autoScrollEnabled: true,
+      autoScrollSpeed: 2,
+      autoScrollAccum: 0,
+      autoScrollDelayRemaining: 10,
+      fuzzyThreshold: 0.68,
+      searchQuery: '',
+      highlightedPadPos: null,
+      reportFilter: 'all',
+      editingTarget: null,
+      pendingDirectAudio: null,
+      pendingAssignFiles: [],
+      dragSourcePos: null,
+      previewAudio: null
+    };
+
+    // --- 0. Real-Time Tempo-Preserving Pitch Shifter (True Native Bypass at 0 ST) ---
+    let pitchAudioCtx = null;
+    let pitchWorkletReady = false;
+    let pitchWorkletLoading = null;
+
+    const PITCH_WORKLET_CODE = `
+      class GranularPitchShifter extends AudioWorkletProcessor {
+        static get parameterDescriptors() {
+          return [{ name: 'pitchRatio', defaultValue: 1.0, minValue: 0.25, maxValue: 4.0 }];
+        }
+        constructor() {
+          super();
+          this.bufSize = 32768;
+          this.bufL = new Float32Array(this.bufSize);
+          this.bufR = new Float32Array(this.bufSize);
+          this.writeIdx = 0;
+          this.phase = 0;
+          this.winSamples = 4096;
+          this.smoothedRatio = 1.0;
+        }
+        readInterp(buf, delaySamples) {
+          let readPos = this.writeIdx - delaySamples;
+          while (readPos < 0) readPos += this.bufSize;
+          while (readPos >= this.bufSize) readPos -= this.bufSize;
+          const i0 = Math.floor(readPos);
+          const i1 = (i0 + 1) % this.bufSize;
+          const frac = readPos - i0;
+          return buf[i0] * (1 - frac) + buf[i1] * frac;
+        }
+        process(inputs, outputs, parameters) {
+          const input = inputs[0];
+          const output = outputs[0];
+          if (!input || !input[0] || !output || !output[0]) return true;
+
+          const inL = input[0];
+          const inR = input[1] || input[0];
+          const outL = output[0];
+          const outR = output[1] || output[0];
+          const ratioArr = parameters.pitchRatio;
+
+          for (let i = 0; i < inL.length; i++) {
+            const targetRatio = ratioArr.length > 1 ? ratioArr[i] : ratioArr[0];
+            this.smoothedRatio += (targetRatio - this.smoothedRatio) * 0.0008;
+
+            this.bufL[this.writeIdx] = inL[i];
+            this.bufR[this.writeIdx] = inR[i];
+
+            const step = (this.smoothedRatio - 1.0) / this.winSamples;
+            this.phase += step;
+            if (this.phase >= 1.0) this.phase -= 1.0;
+            if (this.phase < 0.0) this.phase += 1.0;
+
+            const p1 = this.phase;
+            const p2 = (this.phase + 0.5) % 1.0;
+            const d1 = (1.0 - p1) * this.winSamples + 32;
+            const d2 = (1.0 - p2) * this.winSamples + 32;
+
+            const w1 = 0.5 * (1.0 - Math.cos(2.0 * Math.PI * p1));
+            const w2 = 0.5 * (1.0 - Math.cos(2.0 * Math.PI * p2));
+
+            outL[i] = this.readInterp(this.bufL, d1) * w1 + this.readInterp(this.bufL, d2) * w2;
+            outR[i] = this.readInterp(this.bufR, d1) * w1 + this.readInterp(this.bufR, d2) * w2;
+
+            this.writeIdx = (this.writeIdx + 1) % this.bufSize;
+          }
+          return true;
+        }
+      }
+      registerProcessor('granular-pitch-shifter', GranularPitchShifter);
+    `;
+
+    async function ensurePitchWorklet() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!pitchAudioCtx) {
+        pitchAudioCtx = new AudioCtx({ latencyHint: 'playback' });
+      }
+      if (pitchAudioCtx.state === 'suspended') {
+        try {
+          await pitchAudioCtx.resume();
+        } catch (e) {}
+      }
+      if (!pitchWorkletReady && pitchAudioCtx.audioWorklet) {
+        if (!pitchWorkletLoading) {
+          const blob = new Blob([PITCH_WORKLET_CODE], { type: 'application/javascript' });
+          const url = URL.createObjectURL(blob);
+          pitchWorkletLoading = pitchAudioCtx.audioWorklet
+            .addModule(url)
+            .then(() => {
+              pitchWorkletReady = true;
+              URL.revokeObjectURL(url);
+            })
+            .catch(() => {
+              pitchWorkletReady = false;
+              URL.revokeObjectURL(url);
+            });
+        }
+        await pitchWorkletLoading;
+      }
+      return pitchAudioCtx;
+    }
+
+    function createScriptProcessorPitchNode(ctx) {
+      const bufSize = 32768;
+      const winSamples = 4096;
+      const bufL = new Float32Array(bufSize);
+      const bufR = new Float32Array(bufSize);
+      let writeIdx = 0;
+      let phase = 0;
+      let currentRatio = 1.0;
+      let smoothedRatio = 1.0;
+
+      const spNode = ctx.createScriptProcessor(4096, 2, 2);
+      const readInterp = (buf, delaySamples) => {
+        let readPos = writeIdx - delaySamples;
+        while (readPos < 0) readPos += bufSize;
+        while (readPos >= bufSize) readPos -= bufSize;
+        const i0 = Math.floor(readPos);
+        const i1 = (i0 + 1) % bufSize;
+        const frac = readPos - i0;
+        return buf[i0] * (1 - frac) + buf[i1] * frac;
+      };
+
+      spNode.onaudioprocess = (ev) => {
+        const inL = ev.inputBuffer.getChannelData(0);
+        const inR = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : inL;
+        const outL = ev.outputBuffer.getChannelData(0);
+        const outR = ev.outputBuffer.numberOfChannels > 1 ? ev.outputBuffer.getChannelData(1) : outL;
+
+        for (let i = 0; i < inL.length; i++) {
+          smoothedRatio += (currentRatio - smoothedRatio) * 0.0008;
+          bufL[writeIdx] = inL[i];
+          bufR[writeIdx] = inR[i];
+
+          const step = (smoothedRatio - 1.0) / winSamples;
+          phase += step;
+          if (phase >= 1.0) phase -= 1.0;
+          if (phase < 0.0) phase += 1.0;
+
+          const p1 = phase;
+          const p2 = (phase + 0.5) % 1.0;
+          const d1 = (1.0 - p1) * winSamples + 32;
+          const d2 = (1.0 - p2) * winSamples + 32;
+          const w1 = 0.5 * (1.0 - Math.cos(2.0 * Math.PI * p1));
+          const w2 = 0.5 * (1.0 - Math.cos(2.0 * Math.PI * p2));
+
+          outL[i] = readInterp(bufL, d1) * w1 + readInterp(bufL, d2) * w2;
+          outR[i] = readInterp(bufR, d1) * w1 + readInterp(bufR, d2) * w2;
+          writeIdx = (writeIdx + 1) % bufSize;
+        }
+      };
+
+      return {
+        node: spNode,
+        setRatio: (r) => {
+          currentRatio = r;
+        }
+      };
+    }
+
+    async function attachPitchShifterToAudio(audioEl, initialSemitones = 0) {
+      let currentSt = Math.max(-12, Math.min(12, Math.round(Number(initialSemitones) || 0)));
+      let graphBuilt = false;
+      let source = null;
+      let dryGain = null;
+      let wetGain = null;
+      let masterOutGain = null;
+      let shifterNode = null;
+      let spController = null;
+      let activeCtx = null;
+
+      async function buildAndRouteGraph(targetSt) {
+        const ctx = await ensurePitchWorklet();
+        if (!ctx) return;
+        activeCtx = ctx;
+
+        if (!graphBuilt) {
+          source = ctx.createMediaElementSource(audioEl);
+          dryGain = ctx.createGain();
+          wetGain = ctx.createGain();
+          masterOutGain = ctx.createGain();
+
+          const now = ctx.currentTime;
+          masterOutGain.gain.setValueAtTime(1.0, now);
+
+          const isZero = targetSt === 0;
+          dryGain.gain.setValueAtTime(isZero ? 1.0 : 0.0, now);
+          wetGain.gain.setValueAtTime(isZero ? 0.0 : 1.0, now);
+
+          const initialRatio = Math.pow(2, targetSt / 12);
+
+          if (pitchWorkletReady) {
+            shifterNode = new AudioWorkletNode(ctx, 'granular-pitch-shifter', {
+              numberOfInputs: 1,
+              numberOfOutputs: 1,
+              outputChannelCount: [2]
+            });
+            const param = shifterNode.parameters.get('pitchRatio');
+            if (param) param.setValueAtTime(initialRatio, now);
+            source.connect(dryGain);
+            source.connect(shifterNode);
+            shifterNode.connect(wetGain);
+          } else {
+            spController = createScriptProcessorPitchNode(ctx);
+            spController.setRatio(initialRatio);
+            source.connect(dryGain);
+            source.connect(spController.node);
+            spController.node.connect(wetGain);
+          }
+
+          dryGain.connect(masterOutGain);
+          wetGain.connect(masterOutGain);
+          masterOutGain.connect(ctx.destination);
+          graphBuilt = true;
+        }
+
+        const now = ctx.currentTime;
+        const isZero = targetSt === 0;
+        const ratio = Math.pow(2, targetSt / 12);
+
+        if (shifterNode) {
+          const p = shifterNode.parameters.get('pitchRatio');
+          if (p) p.setTargetAtTime(ratio, now, 0.03);
+        } else if (spController) {
+          spController.setRatio(ratio);
+        }
+
+        // Click-free smooth crossfade between dry signal (0 ST) and pitch-shifted wet signal
+        dryGain.gain.cancelScheduledValues(now);
+        wetGain.gain.cancelScheduledValues(now);
+        dryGain.gain.setTargetAtTime(isZero ? 1.0 : 0.0, now, 0.025);
+        wetGain.gain.setTargetAtTime(isZero ? 0.0 : 1.0, now, 0.025);
+      }
+
+      // At 0 ST: leave HTMLAudioElement completely native (0 DSP, 0 buffer delay)
+      if (currentSt !== 0) {
+        try {
+          await buildAndRouteGraph(currentSt);
+        } catch (err) {
+          console.warn('PitchShifter init fallback:', err);
+        }
+      }
+
+      return {
+        setSemitones: async (st) => {
+          currentSt = Math.max(-12, Math.min(12, Math.round(Number(st) || 0)));
+          if (currentSt === 0 && !graphBuilt) {
+            return; // Still 100% native bypass
+          }
+          try {
+            await buildAndRouteGraph(currentSt);
+          } catch (err) {}
+        },
+        isGraphBuilt: () => graphBuilt,
+        fadeOutAndDisconnect: () => {
+          if (!graphBuilt || !activeCtx || !masterOutGain) return;
+          try {
+            const t = activeCtx.currentTime;
+            masterOutGain.gain.cancelScheduledValues(t);
+            masterOutGain.gain.setValueAtTime(masterOutGain.gain.value, t);
+            masterOutGain.gain.linearRampToValueAtTime(0.0, t + 0.02);
+          } catch (e) {}
+          setTimeout(() => {
+            try {
+              source?.disconnect();
+              dryGain?.disconnect();
+              wetGain?.disconnect();
+              shifterNode?.disconnect();
+              spController?.node?.disconnect();
+              masterOutGain?.disconnect();
+            } catch (e) {}
+          }, 35);
+        }
+      };
+    }
+
+    // --- 1. Utility & Color Conversion Helpers ---
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900/95 border-sky-500/50 text-sky-100',
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+        warn: 'bg-amber-950/95 border-amber-500/50 text-amber-100',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+      };
+      toast.className = `pointer-events-auto border px-3.5 py-2.5 rounded-xl shadow-2xl text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    function escapeXml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    function oleOrArgbToHex(val, fallback = '#1e293b') {
+      if (val === null || val === undefined || val === '') return fallback;
+      const str = String(val).trim();
+      if (str.startsWith('#') && (str.length === 7 || str.length === 4)) return str;
+      const num = parseInt(str, 10);
+      if (isNaN(num)) return fallback;
+      if (num === -1) return '#ffffff';
+      const unsigned = num >>> 0;
+      const r = (unsigned >> 16) & 0xff;
+      const g = (unsigned >> 8) & 0xff;
+      const b = unsigned & 0xff;
+      return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('');
+    }
+
+    function hexToSignedArgb(hex) {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return -16777056;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      const argb = (0xff << 24) | (r << 16) | (g << 8) | b;
+      return argb | 0;
+    }
+
+    function getContrastTextColor(hex) {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return '#ffffff';
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance > 0.62 ? '#0f172a' : '#f8fafc';
+    }
+
+    function formatDuration(sec) {
+      if (!isFinite(sec) || sec < 0) return '00:00';
+      const total = Math.floor(sec);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function extractBaseFileName(fullPath) {
+      if (!fullPath) return '';
+      const parts = String(fullPath).split(/[/\\]/);
+      return parts[parts.length - 1] || '';
+    }
+
+    function stripExtension(filename) {
+      const idx = filename.lastIndexOf('.');
+      return idx > 0 ? filename.slice(0, idx) : filename;
+    }
+
+    function getExtension(filename) {
+      const idx = filename.lastIndexOf('.');
+      return idx > 0 ? filename.slice(idx + 1).toLowerCase() : '';
+    }
+
+    function normalizeKey(str) {
+      if (!str) return '';
+      return stripExtension(extractBaseFileName(str))
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[_\-\.\(\)\[\]\{\}'’]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function stripTrackNumber(normStr) {
+      return normStr.replace(/^\d{1,3}\s+/, '').trim();
+    }
+
+    function greekToGreeklish(str) {
+      if (!str) return '';
+      return str
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/ς/g, 's')
+        .replace(/ου/g, 'ou')
+        .replace(/αι/g, 'ai')
+        .replace(/ει/g, 'ei')
+        .replace(/οι/g, 'oi')
+        .replace(/αυ/g, 'av')
+        .replace(/ευ/g, 'ev')
+        .replace(/μπ/g, 'b')
+        .replace(/ντ/g, 'd')
+        .replace(/γκ/g, 'g')
+        .replace(/γγ/g, 'ng')
+        .replace(/τσ/g, 'ts')
+        .replace(/τζ/g, 'tz')
+        .replace(/θ/g, 'th')
+        .replace(/χ/g, 'x')
+        .replace(/ψ/g, 'ps')
+        .replace(/ξ/g, 'ks')
+        .replace(/α/g, 'a')
+        .replace(/β/g, 'v')
+        .replace(/γ/g, 'g')
+        .replace(/δ/g, 'd')
+        .replace(/ε/g, 'e')
+        .replace(/ζ/g, 'z')
+        .replace(/η/g, 'i')
+        .replace(/ι/g, 'i')
+        .replace(/κ/g, 'k')
+        .replace(/λ/g, 'l')
+        .replace(/μ/g, 'm')
+        .replace(/ν/g, 'n')
+        .replace(/ο/g, 'o')
+        .replace(/π/g, 'p')
+        .replace(/ρ/g, 'r')
+        .replace(/σ/g, 's')
+        .replace(/τ/g, 't')
+        .replace(/υ/g, 'i')
+        .replace(/φ/g, 'f')
+        .replace(/ω/g, 'o');
+    }
+
+    function tokenizeNormalized(str) {
+      if (!str) return [];
+      const stopWords = new Set(['mp3', 'wav', 'flac', 'm4a', 'track', 'audio', 'live', 'mix', 'remix', 'new', 'cd', 'the', 'kai', 'se', 'me', 'to', 'ta', 'tis', 'ton', 'tin', 'oi', 'gia', 'apo']);
+      return str
+        .split(' ')
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2 && !/^\d+$/.test(t) && !stopWords.has(t));
+    }
+
+    function tokenOverlapScore(tokensA, tokensB) {
+      if (!tokensA.length || !tokensB.length) return 0;
+      const setB = new Set(tokensB);
+      let hits = 0;
+      for (const tok of tokensA) {
+        if (setB.has(tok)) {
+          hits++;
+        } else {
+          // Partial prefix match for Greek/Greeklish variants (e.g. "xatzigiannis" vs "hatzigiannis")
+          for (const bTok of setB) {
+            if (tok.length >= 4 && bTok.length >= 4 && (tok.slice(1) === bTok.slice(1) || diceSimilarity(tok, bTok) >= 0.84)) {
+              hits += 0.85;
+              break;
+            }
+          }
+        }
+      }
+      const denom = Math.max(tokensA.length, tokensB.length);
+      return hits / denom;
+    }
+
+    function diceSimilarity(a, b) {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      if (a.length < 2 || b.length < 2) return 0;
+      const bigrams = new Map();
+      for (let i = 0; i < a.length - 1; i++) {
+        const bg = a.slice(i, i + 2);
+        bigrams.set(bg, (bigrams.get(bg) || 0) + 1);
+      }
+      let matches = 0;
+      for (let i = 0; i < b.length - 1; i++) {
+        const bg = b.slice(i, i + 2);
+        const count = bigrams.get(bg) || 0;
+        if (count > 0) {
+          bigrams.set(bg, count - 1);
+          matches++;
+        }
+      }
+      return (2 * matches) / (a.length + b.length - 2);
+    }
+
+    // --- 2. Fault-Tolerant XML Parser & Serializer ---
+
+    function sanitizeXmlString(raw) {
+      let cleaned = raw.replace(/^\uFEFF/, '');
+      cleaned = cleaned.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+      return cleaned;
+    }
+
+    function getTagText(parent, tagName, defaultVal = '') {
+      const el = parent.getElementsByTagName(tagName)[0];
+      return el ? el.textContent.trim() : defaultVal;
+    }
+
+    async function parseXmlPlaylist(rawText, fileName = 'JinglePlaylist.xml') {
+      const sanitized = sanitizeXmlString(rawText);
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(sanitized, 'application/xml');
+      const parseErr = doc.getElementsByTagName('parsererror')[0];
+
+      let rows = 10;
+      let cols = 9;
+      let totalTabs = 40;
+      const panels = [];
+
+      if (!parseErr) {
+        rows = parseInt(getTagText(doc, 'Rows', '10'), 10) || 10;
+        cols = parseInt(getTagText(doc, 'Cols', '9'), 10) || 9;
+        totalTabs = parseInt(getTagText(doc, 'Tabs', '40'), 10) || 40;
+
+        const panelNodes = Array.from(doc.getElementsByTagName('JinglePanel'));
+        panelNodes.forEach((pNode, idx) => {
+          const pIndex = parseInt(getTagText(pNode, 'Index', String(idx)), 10);
+          const pName = getTagText(pNode, 'Name', `Tab ${idx + 1}`);
+          const mediaMap = new Map();
+
+          const mediaNodes = Array.from(pNode.getElementsByTagName('JingleMedia'));
+          mediaNodes.forEach((mNode, mIdx) => {
+            const gridPos = parseInt(getTagText(mNode, 'GridPosition', String(mIdx)), 10);
+            const title = getTagText(mNode, 'Title', `Pad ${gridPos + 1}`);
+            const filePath = getTagText(mNode, 'FilePath', '');
+            mediaMap.set(gridPos, {
+              title,
+              filePath,
+              panelColor: getTagText(mNode, 'PanelColor', '-16777056'),
+              textColor: getTagText(mNode, 'TextColor', '-1'),
+              gridPosition: gridPos,
+              startTime: parseInt(getTagText(mNode, 'StartTime', '0'), 10) || 0,
+              endTime: parseInt(getTagText(mNode, 'EndTime', '-1'), 10),
+              clipDuration: getTagText(mNode, 'ClipDuration', '00:00'),
+              useAsGlobalFadeButton: getTagText(mNode, 'UseAsGlobalFadeButton', 'False').toLowerCase() === 'true',
+              loop: getTagText(mNode, 'Loop', 'False').toLowerCase() === 'true',
+              playMode: parseInt(getTagText(mNode, 'PlayMode', '0'), 10) || 0,
+              pitch: parseFloat(getTagText(mNode, 'Pitch', '0')) || 0,
+              tempo: parseFloat(getTagText(mNode, 'Tempo', '0')) || 0,
+              rate: parseFloat(getTagText(mNode, 'Rate', '0')) || 0,
+              amplify: parseFloat(getTagText(mNode, 'Amplify', '100')) || 100,
+              fadeOutOverride: getTagText(mNode, 'FadeOutOverride', 'False'),
+              fadeOutOverrideDur: getTagText(mNode, 'FadeOutOverrideDur', '0'),
+              fadeInOverride: getTagText(mNode, 'FadeInOverride', 'False'),
+              fadeInOverrideDur: getTagText(mNode, 'FadeInOverrideDur', '0'),
+              shortcut: getTagText(mNode, 'Shortcut', 'None'),
+              audioUrl: null,
+              preloadedAudio: null,
+              linkedFileName: '',
+              linkedRelativePath: '',
+              matchType: 'none',
+              matchScore: 0,
+              textContent: '',
+              linkedTextFileName: ''
+            });
+          });
+
+          panels.push({ index: isNaN(pIndex) ? idx : pIndex, name: pName, media: mediaMap });
+        });
+      }
+
+      // Regex fallback if DOMParser failed or found no panels
+      if (panels.length === 0) {
+        const panelRegex = /<JinglePanel>([\s\S]*?)<\/JinglePanel>/gi;
+        let pMatch;
+        let pCounter = 0;
+        while ((pMatch = panelRegex.exec(rawText)) !== null) {
+          const block = pMatch[1];
+          const nameM = block.match(/<Name>([\s\S]*?)<\/Name>/i);
+          const idxM = block.match(/<Index>([\s\S]*?)<\/Index>/i);
+          const mediaMap = new Map();
+          const mediaRegex = /<JingleMedia>([\s\S]*?)<\/JingleMedia>/gi;
+          let mMatch;
+          let mCounter = 0;
+          while ((mMatch = mediaRegex.exec(block)) !== null) {
+            const mb = mMatch[1];
+            const getF = (tag, def = '') => {
+              const r = mb.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+              return r ? r[1].trim() : def;
+            };
+            const pos = parseInt(getF('GridPosition', String(mCounter)), 10);
+            mediaMap.set(pos, {
+              title: getF('Title', `Pad ${pos + 1}`),
+              filePath: getF('FilePath', ''),
+              panelColor: getF('PanelColor', '-16777056'),
+              textColor: getF('TextColor', '-1'),
+              gridPosition: pos,
+              startTime: parseInt(getF('StartTime', '0'), 10) || 0,
+              endTime: parseInt(getF('EndTime', '-1'), 10),
+              clipDuration: getF('ClipDuration', '00:00'),
+              useAsGlobalFadeButton: getF('UseAsGlobalFadeButton', 'False').toLowerCase() === 'true',
+              loop: getF('Loop', 'False').toLowerCase() === 'true',
+              playMode: parseInt(getF('PlayMode', '0'), 10) || 0,
+              pitch: parseFloat(getF('Pitch', '0')) || 0,
+              tempo: parseFloat(getF('Tempo', '0')) || 0,
+              rate: parseFloat(getF('Rate', '0')) || 0,
+              amplify: parseFloat(getF('Amplify', '100')) || 100,
+              fadeOutOverride: getF('FadeOutOverride', 'False'),
+              fadeOutOverrideDur: getF('FadeOutOverrideDur', '0'),
+              fadeInOverride: getF('FadeInOverride', 'False'),
+              fadeInOverrideDur: getF('FadeInOverrideDur', '0'),
+              shortcut: getF('Shortcut', 'None'),
+              audioUrl: null,
+              preloadedAudio: null,
+              linkedFileName: '',
+              linkedRelativePath: '',
+              matchType: 'none',
+              matchScore: 0,
+              textContent: '',
+              linkedTextFileName: ''
+            });
+            mCounter++;
+          }
+          panels.push({
+            index: idxM ? parseInt(idxM[1], 10) : pCounter,
+            name: nameM ? nameM[1].trim() : `Tab ${pCounter + 1}`,
+            media: mediaMap
+          });
+          pCounter++;
+        }
+      }
+
+      if (panels.length === 0) {
+        panels.push({ index: 0, name: 'Tab 1', media: new Map() });
+      }
+
+      state.playlistFileName = fileName;
+      state.rows = rows;
+      state.cols = cols;
+      state.totalTabs = Math.max(totalTabs, panels.length);
+      state.panels = panels;
+      state.activeTabIndex = 0;
+
+      document.getElementById('rowsInput').value = rows;
+      document.getElementById('colsInput').value = cols;
+      document.getElementById('playlistNameDisplay').textContent = fileName;
+
+      let totalPads = 0;
+      panels.forEach((p) => (totalPads += p.media.size));
+
+      // Match newly loaded XML against already scanned audio & text pools
+      const matchStats = await runAutoMatching();
+      renderAll();
+
+      const banner = document.getElementById('importStatusBanner');
+      const bannerText = document.getElementById('importStatusText');
+      banner.classList.remove('hidden');
+
+      if (state.audioAllList.length === 0) {
+        bannerText.textContent = `XML "${fileName}" geladen (${panels.length} Tabs, ${totalPads} Buttons). Hinweis: Browser starten aus Sicherheitsgründen ohne Ordner-Zugriff — bitte jetzt einmal oben auf "Ordner Auto-Scan" klicken und deinen Music-Ordner wählen!`;
+        showToast('XML geladen — bitte jetzt "Ordner Auto-Scan" für deine MP3s wählen.', 'warn');
+      } else {
+        bannerText.textContent = `XML geladen: "${fileName}" — ${matchStats.linkedAudio} / ${totalPads} Audios und ${matchStats.linkedText} Texte automatisch verknüpft!`;
+        showToast(`${matchStats.linkedAudio} / ${totalPads} Audios direkt verknüpft!`, 'success');
+      }
+    }
+
+    async function readXmlFileWithEncoding(file) {
+      const buffer = await file.arrayBuffer();
+      const utf8Text = new TextDecoder('utf-8').decode(buffer);
+      if (utf8Text.includes('\uFFFD')) {
+        return new TextDecoder('windows-1253').decode(buffer);
+      }
+      return utf8Text;
+    }
+
+    function buildXmlExportString() {
+      let xml = `<?xml version="1.0" encoding="utf-8"?>\n<JinglePlaylist>\n`;
+      xml += `  <Rows>${state.rows}</Rows>\n`;
+      xml += `  <Cols>${state.cols}</Cols>\n`;
+      xml += `  <Tabs>${state.totalTabs}</Tabs>\n`;
+
+      state.panels.forEach((panel, idx) => {
+        xml += `  <JinglePanel>\n`;
+        xml += `    <Index>${panel.index ?? idx}</Index>\n`;
+        xml += `    <Name>${escapeXml(panel.name)}</Name>\n`;
+
+        const sortedPositions = Array.from(panel.media.keys()).sort((a, b) => a - b);
+        for (const pos of sortedPositions) {
+          const m = panel.media.get(pos);
+          if (!m) continue;
+          xml += `    <JingleMedia>\n`;
+          xml += `      <Title>${escapeXml(m.title)}</Title>\n`;
+          xml += `      <FilePath>${escapeXml(m.filePath)}</FilePath>\n`;
+          xml += `      <PanelColor>${escapeXml(m.panelColor)}</PanelColor>\n`;
+          xml += `      <TextColor>${escapeXml(m.textColor)}</TextColor>\n`;
+          xml += `      <GridPosition>${pos}</GridPosition>\n`;
+          xml += `      <StartTime>${m.startTime ?? 0}</StartTime>\n`;
+          xml += `      <EndTime>${m.endTime ?? -1}</EndTime>\n`;
+          xml += `      <ClipDuration>${escapeXml(m.clipDuration || '00:00')}</ClipDuration>\n`;
+          xml += `      <UseAsGlobalFadeButton>${m.useAsGlobalFadeButton ? 'True' : 'False'}</UseAsGlobalFadeButton>\n`;
+          xml += `      <Loop>${m.loop ? 'True' : 'False'}</Loop>\n`;
+          xml += `      <PlayMode>${m.playMode ?? 0}</PlayMode>\n`;
+          xml += `      <Pitch>${m.pitch ?? 0}</Pitch>\n`;
+          xml += `      <Tempo>${m.tempo ?? 0}</Tempo>\n`;
+          xml += `      <Rate>${m.rate ?? 0}</Rate>\n`;
+          xml += `      <Amplify>${m.amplify ?? 100}</Amplify>\n`;
+          xml += `      <FadeOutOverride>${escapeXml(m.fadeOutOverride || 'False')}</FadeOutOverride>\n`;
+          xml += `      <FadeOutOverrideDur>${escapeXml(m.fadeOutOverrideDur || '0')}</FadeOutOverrideDur>\n`;
+          xml += `      <FadeInOverride>${escapeXml(m.fadeInOverride || 'False')}</FadeInOverride>\n`;
+          xml += `      <FadeInOverrideDur>${escapeXml(m.fadeInOverrideDur || '0')}</FadeInOverrideDur>\n`;
+          xml += `      <Shortcut>${escapeXml(m.shortcut || 'None')}</Shortcut>\n`;
+          xml += `    </JingleMedia>\n`;
+        }
+        xml += `  </JinglePanel>\n`;
+      });
+
+      xml += `</JinglePlaylist>\n`;
+      return xml;
+    }
+
+    // --- 3. Text Extraction (.txt, .rtf, .docx, .md, .lrc) ---
+
+    function stripRtfFormatting(rtf) {
+      return rtf
+        .replace(/\\par[d]?/g, '\n')
+        .replace(/\\line/g, '\n')
+        .replace(/\\tab/g, '\t')
+        .replace(/\\'([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+        .replace(/\{\\[^{}]+\}/g, '')
+        .replace(/\\[a-zA-Z]+-?\d* ?/g, '')
+        .replace(/[{}]/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+
+    async function extractDocxPlainText(file) {
+      try {
+        if (typeof DecompressionStream === 'undefined') {
+          return `[DOCX-Datei: ${file.name} — Bitte als .txt oder .rtf speichern für direkte Vorschau]`;
+        }
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const view = new DataView(buf);
+        let offset = 0;
+        while (offset + 30 < bytes.length) {
+          if (view.getUint32(offset, true) !== 0x04034b50) break;
+          const compression = view.getUint16(offset + 8, true);
+          const compSize = view.getUint32(offset + 18, true);
+          const nameLen = view.getUint16(offset + 26, true);
+          const extraLen = view.getUint16(offset + 28, true);
+          const name = new TextDecoder('utf-8').decode(bytes.slice(offset + 30, offset + 30 + nameLen));
+          const dataStart = offset + 30 + nameLen + extraLen;
+          const dataEnd = dataStart + compSize;
+
+          if (name === 'word/document.xml' && dataEnd <= bytes.length) {
+            const compressedSlice = bytes.slice(dataStart, dataEnd);
+            let xmlBytes;
+            if (compression === 0) {
+              xmlBytes = compressedSlice;
+            } else if (compression === 8) {
+              const ds = new DecompressionStream('deflate-raw');
+              const writer = ds.writable.getWriter();
+              writer.write(compressedSlice);
+              writer.close();
+              const resp = new Response(ds.readable);
+              xmlBytes = new Uint8Array(await resp.arrayBuffer());
+            }
+            if (xmlBytes) {
+              const xmlStr = new TextDecoder('utf-8').decode(xmlBytes);
+              const doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+              const paragraphs = Array.from(doc.getElementsByTagName('w:p'));
+              return paragraphs
+                .map((p) => {
+                  let line = '';
+                  const walker = doc.createTreeWalker(p, NodeFilter.SHOW_ELEMENT);
+                  let node;
+                  while ((node = walker.nextNode())) {
+                    const tag = node.nodeName.toLowerCase();
+                    if (tag === 'w:t') {
+                      line += node.textContent || '';
+                    } else if (tag === 'w:br' || tag === 'w:cr') {
+                      line += '\n';
+                    } else if (tag === 'w:tab') {
+                      line += '\t';
+                    }
+                  }
+                  return line;
+                })
+                .join('\n')
+                .trim();
+            }
+          }
+          offset = dataEnd;
+        }
+      } catch (err) {
+        console.warn('DOCX parse fallback:', err);
+      }
+      return `[DOCX-Datei: ${file.name}]`;
+    }
+
+    async function readTextEntryContent(entry) {
+      if (entry.cachedText !== undefined) return entry.cachedText;
+      const ext = getExtension(entry.name);
+      let text = '';
+      if (ext === 'docx') {
+        text = await extractDocxPlainText(entry.file);
+      } else {
+        const buf = await entry.file.arrayBuffer();
+        let decoded = new TextDecoder('utf-8').decode(buf);
+        if (decoded.includes('\uFFFD')) {
+          decoded = new TextDecoder('windows-1253').decode(buf);
+        }
+        text = ext === 'rtf' ? stripRtfFormatting(decoded) : decoded;
+      }
+      entry.cachedText = text;
+      return text;
+    }
+
+    // --- 4. High-Speed Recursive Folder Scanner & O(1) Indexer ---
+
+    function registerFileInPools(file, relativePath = '') {
+      const ext = getExtension(file.name);
+      const lowerName = file.name.toLowerCase();
+      const norm = normalizeKey(file.name);
+      const normNoNum = stripTrackNumber(norm);
+      const greeklish = normalizeKey(greekToGreeklish(normNoNum || norm));
+      const tokens = tokenizeNormalized(greeklish || normNoNum || norm);
+
+      if (AUDIO_EXTENSIONS.has(ext)) {
+        const entry = {
+          file,
+          name: file.name,
+          relativePath: relativePath || file.name,
+          norm,
+          normNoNum,
+          greeklish,
+          tokens,
+          url: null
+        };
+        if (!state.audioExactMap.has(lowerName)) state.audioExactMap.set(lowerName, entry);
+        if (norm && !state.audioNormMap.has(norm)) state.audioNormMap.set(norm, entry);
+        if (normNoNum && !state.audioNormMap.has(normNoNum)) state.audioNormMap.set(normNoNum, entry);
+        if (greeklish && !state.audioNormMap.has(greeklish)) state.audioNormMap.set(greeklish, entry);
+        state.audioAllList.push(entry);
+      } else if (TEXT_EXTENSIONS.has(ext)) {
+        const entry = {
+          file,
+          name: file.name,
+          relativePath: relativePath || file.name,
+          norm,
+          normNoNum,
+          greeklish,
+          tokens
+        };
+        if (!state.textExactMap.has(lowerName)) state.textExactMap.set(lowerName, entry);
+        if (norm && !state.textNormMap.has(norm)) state.textNormMap.set(norm, entry);
+        if (normNoNum && !state.textNormMap.has(normNoNum)) state.textNormMap.set(normNoNum, entry);
+        if (greeklish && !state.textNormMap.has(greeklish)) state.textNormMap.set(greeklish, entry);
+        state.textAllList.push(entry);
+      }
+    }
+
+    async function scanDirectoryHandleRecursive(dirHandle, currentPath, counters, discoveredXmlFiles) {
+      counters.folders++;
+      for await (const [name, handle] of dirHandle.entries()) {
+        const rel = currentPath ? `${currentPath}\\${name}` : name;
+        if (handle.kind === 'directory') {
+          await scanDirectoryHandleRecursive(handle, rel, counters, discoveredXmlFiles);
+        } else if (handle.kind === 'file') {
+          const ext = getExtension(name);
+          if (AUDIO_EXTENSIONS.has(ext) || TEXT_EXTENSIONS.has(ext)) {
+            const file = await handle.getFile();
+            registerFileInPools(file, rel);
+            counters.files++;
+            if (counters.files % 120 === 0) {
+              document.getElementById('scanFileCounter').textContent = `${counters.files} Medien/Texte indiziert`;
+              document.getElementById('scanFolderCounter').textContent = `${counters.folders} Ordner`;
+              const pct = Math.min(92, 15 + Math.log10(counters.files + 1) * 22);
+              document.getElementById('scanProgressBar').style.width = `${pct}%`;
+              await new Promise((r) => setTimeout(r, 0));
+            }
+          } else if (ext === 'xml') {
+            const file = await handle.getFile();
+            discoveredXmlFiles.push(file);
+          }
+        }
+      }
+    }
+
+    async function startFolderAutoScan() {
+      if (window.showDirectoryPicker) {
+        try {
+          const rootHandle = await window.showDirectoryPicker({ mode: 'read' });
+          const modal = document.getElementById('scanProgressModal');
+          modal.classList.remove('hidden');
+          document.getElementById('scanStatusText').textContent = `Scanne "${rootHandle.name}" inklusive Unterordner...`;
+          document.getElementById('scanProgressBar').style.width = '15%';
+
+          const counters = { files: 0, folders: 0 };
+          const discoveredXmlFiles = [];
+          await scanDirectoryHandleRecursive(rootHandle, '', counters, discoveredXmlFiles);
+
+          const baseInput = document.getElementById('windowsBasePathInput');
+          if (baseInput && rootHandle.name) {
+            baseInput.value = `C:\\Users\\Polis Kallis\\${rootHandle.name}\\`;
+          }
+
+          const isOnlyDemo = state.panels.length === 1 && state.panels[0].name === 'Demo-Deck';
+          if (isOnlyDemo && discoveredXmlFiles.length > 0) {
+            const preferredXml =
+              discoveredXmlFiles.find((f) => /polis|jingle|playlist|snap/i.test(f.name)) || discoveredXmlFiles[0];
+            const xmlText = await readXmlFileWithEncoding(preferredXml);
+            await parseXmlPlaylist(xmlText, preferredXml.name);
+          }
+
+          document.getElementById('scanProgressBar').style.width = '100%';
+          document.getElementById('scanStatusText').textContent = 'Gleiche Audios & Texte automatisch mit Buttons ab...';
+          await new Promise((r) => setTimeout(r, 60));
+
+          const stats = await runAutoMatching();
+          modal.classList.add('hidden');
+          renderAll();
+          showToast(
+            `Scan fertig: ${stats.linkedAudio} / ${stats.totalPads} Audios & ${stats.linkedText} Texte verknüpft!`,
+            'success'
+          );
+        } catch (err) {
+          document.getElementById('scanProgressModal').classList.add('hidden');
+          if (err && err.name !== 'AbortError') {
+            console.warn('DirectoryPicker fallback:', err);
+            document.getElementById('folderFallbackInput').click();
+          }
+        }
+      } else {
+        document.getElementById('folderFallbackInput').click();
+      }
+    }
+
+    // Bounded HTMLAudioElement pool so Chromium never hits the WebMediaPlayer limit
+    const MAX_AUDIO_POOL_SIZE = 8;
+    const freeAudioPool = [];
+
+    function acquirePooledAudio(srcUrl) {
+      let audio = freeAudioPool.pop();
+      if (!audio) {
+        audio = new Audio();
+      }
+      audio.pause();
+      audio.preload = 'auto';
+      audio.loop = false;
+      audio.playbackRate = 1.0;
+      audio.src = srcUrl;
+      return audio;
+    }
+
+    function releasePooledAudio(audio, hasMediaElementSource = false) {
+      if (!audio) return;
+      try {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      } catch (e) {}
+      // Only recycle elements that were NOT bound to a MediaElementSourceNode (Web Audio binds once per element)
+      if (!hasMediaElementSource && freeAudioPool.length < MAX_AUDIO_POOL_SIZE) {
+        freeAudioPool.push(audio);
+      }
+    }
+
+    function preparePreloadedAudio(media) {
+      // No-op: avoid spawning hundreds of background WebMediaPlayer instances during scan/hover
+      if (!media || !media.audioUrl) return;
+    }
+
+    // --- 6. 4-Stage Auto-Matching Engine (Exact -> Normalized/Greeklish -> Token-Order -> Fuzzy) ---
+
+    function findBestPoolMatch(media, exactMap, normMap, allList, panelName = '') {
+      const xmlBase = extractBaseFileName(media.filePath);
+      const xmlLower = xmlBase.toLowerCase();
+      const xmlNorm = normalizeKey(xmlBase);
+      const titleNorm = normalizeKey(media.title);
+      const xmlNoNum = stripTrackNumber(xmlNorm);
+      const titleNoNum = stripTrackNumber(titleNorm);
+      const xmlGreeklish = normalizeKey(greekToGreeklish(xmlNoNum || xmlNorm));
+      const titleGreeklish = normalizeKey(greekToGreeklish(titleNoNum || titleNorm));
+
+      // Stage 1: Exact Filename (case-insensitive)
+      if (xmlLower && exactMap.has(xmlLower)) {
+        return { entry: exactMap.get(xmlLower), type: 'exact', score: 1.0 };
+      }
+
+      // Stage 2: Normalized & Greek-to-Greeklish Filename or Title
+      for (const candidate of [xmlNorm, titleNorm, xmlNoNum, titleNoNum, xmlGreeklish, titleGreeklish]) {
+        if (candidate && normMap.has(candidate)) {
+          return { entry: normMap.get(candidate), type: 'normalized', score: 0.96 };
+        }
+      }
+
+      // Stage 3 & 4: Token-Order-Independent (Artist - Title <-> Title - Artist) + Fuzzy Bigram Similarity across FULL pool
+      const query = xmlGreeklish || titleGreeklish || xmlNoNum || titleNoNum || xmlNorm || titleNorm;
+      const queryTokens = tokenizeNormalized(query);
+      const normPanel = normalizeKey(greekToGreeklish(panelName));
+
+      if ((!query || query.length < 3) && queryTokens.length === 0) return null;
+      if (allList.length === 0) return null;
+
+      let bestEntry = null;
+      let bestScore = 0;
+
+      for (let i = 0; i < allList.length; i++) {
+        const item = allList[i];
+        const target = item.greeklish || item.normNoNum || item.norm;
+        if (!target) continue;
+
+        let score = 0;
+
+        // Token-based comparison handles "Artist - Title" vs "Title - Artist"
+        if (queryTokens.length >= 2 && item.tokens && item.tokens.length >= 2) {
+          score = tokenOverlapScore(queryTokens, item.tokens);
+        }
+
+        // Bigram string similarity
+        if (query.length >= 3 && target.length >= 3) {
+          const lenRatio = Math.min(query.length, target.length) / Math.max(query.length, target.length);
+          if (lenRatio >= 0.45) {
+            const dice = diceSimilarity(query, target);
+            if (dice > score) score = dice;
+          }
+        }
+
+        // Substring containment bonus when a full title is inside a longer filename
+        if (query.length >= 7 && (target.includes(query) || query.includes(target))) {
+          score = Math.max(score, 0.84);
+        }
+
+        // Small folder-name bonus if file sits in a subfolder matching the active Tab name
+        if (score >= 0.65 && normPanel && item.relativePath) {
+          const normRel = normalizeKey(greekToGreeklish(item.relativePath));
+          if (normRel.includes(normPanel)) {
+            score = Math.min(0.95, score + 0.05);
+          }
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestEntry = item;
+          if (bestScore >= 0.96) break;
+        }
+      }
+
+      if (bestEntry && bestScore >= state.fuzzyThreshold) {
+        return { entry: bestEntry, type: 'fuzzy', score: bestScore };
+      }
+      return null;
+    }
+
+    async function runAutoMatching() {
+      let totalPads = 0;
+      let linkedAudio = 0;
+      let linkedText = 0;
+
+      for (const panel of state.panels) {
+        for (const [, media] of panel.media.entries()) {
+          totalPads++;
+
+          // Match Audio
+          if (state.audioAllList.length > 0 && !media.audioUrl) {
+            const audioMatch = findBestPoolMatch(media, state.audioExactMap, state.audioNormMap, state.audioAllList, panel.name);
+            if (audioMatch) {
+              if (!audioMatch.entry.url) {
+                audioMatch.entry.url = URL.createObjectURL(audioMatch.entry.file);
+              }
+              media.audioUrl = audioMatch.entry.url;
+              media.linkedFileName = audioMatch.entry.name;
+              media.linkedRelativePath = audioMatch.entry.relativePath;
+              media.matchType = audioMatch.type;
+              media.matchScore = audioMatch.score;
+            }
+          }
+          if (media.audioUrl) {
+            linkedAudio++;
+            preparePreloadedAudio(media);
+          }
+
+          // Match Text / Lyrics (.txt, .rtf, .docx, etc.)
+          if (state.textAllList.length > 0 && !media.linkedTextFileName) {
+            const textMatch = findBestPoolMatch(media, state.textExactMap, state.textNormMap, state.textAllList, panel.name);
+            if (textMatch) {
+              media.linkedTextFileName = textMatch.entry.name;
+              media.textContent = await readTextEntryContent(textMatch.entry);
+            }
+          }
+          if (media.linkedTextFileName || media.textContent) linkedText++;
+        }
+      }
+
+      document.getElementById('poolStatsDisplay').textContent =
+        `${linkedAudio} / ${totalPads} Audios · ${linkedText} Texte (Pool: ${state.audioAllList.length})`;
+      document.getElementById('textPoolStats').textContent =
+        `${state.textAllList.length} Textdateien im Pool (${linkedText} zugeordnet)`;
+      document.getElementById('reportBadgeCount').textContent = String(totalPads);
+
+      if (state.selectedTextPad) {
+        loadTextForPad(state.selectedTextPad.tabIndex, state.selectedTextPad.gridPos, false);
+      }
+
+      return { totalPads, linkedAudio, linkedText };
+    }
+
+    // --- 7. Synchronized Text / Teleprompter Panel Logic ---
+
+    function formatTextWithSentenceBreaks(rawText) {
+      if (!rawText) return '';
+      const normalized = String(rawText)
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .replace(/\u2028|\u2029|\u000b/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
+      // If the original file already has line breaks (stanzas/lines), keep the exact original layout!
+      if (normalized.includes('\n')) {
+        return normalized;
+      }
+
+      // Only if the text came as a single continuous line without line breaks, split cleanly at verses/ellipses
+      return normalized
+        .replace(/\.{3,}[ \t]*/g, '\n\n')
+        .replace(/([^\s\n(\["'„‚«-])([ \t]+)([\p{Lu}])/gu, (match, prevChar, spaces, upperChar) => {
+          return `${prevChar}\n${upperChar}`;
+        })
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+
+    function loadTextForPad(tabIndex, gridPos, autoOpenPanel = false) {
+      state.selectedTextPad = { tabIndex, gridPos };
+      const panel = state.panels[tabIndex];
+      const media = panel ? panel.media.get(gridPos) : null;
+
+      const badgeEl = document.getElementById('textViewerPadBadge');
+      const fileBadgeEl = document.getElementById('textViewerFileBadge');
+      const titleEl = document.getElementById('textViewerTitle');
+      const editorEl = document.getElementById('padTextEditor');
+      const saveBtn = document.getElementById('savePadTextBtn');
+
+      saveBtn.classList.add('hidden');
+      badgeEl.textContent = `${panel ? panel.name : 'Tab'} · #${gridPos + 1}`;
+
+      if (!media) {
+        titleEl.textContent = 'Leeres Pad';
+        fileBadgeEl.textContent = '';
+        editorEl.value = '';
+        return;
+      }
+
+      titleEl.textContent = media.title;
+      fileBadgeEl.textContent = media.linkedTextFileName ? `📄 ${media.linkedTextFileName}` : 'Kein Text verknüpft';
+      editorEl.value = formatTextWithSentenceBreaks(media.textContent || '');
+      editorEl.scrollTop = 0;
+      state.autoScrollAccum = 0;
+      setAutoScrollActive(true, 10);
+
+      if (autoOpenPanel && !state.textPanelVisible) {
+        state.textPanelVisible = true;
+        document.getElementById('textViewerPanel').classList.remove('hidden');
+      }
+    }
+
+    function setAutoScrollActive(active, delaySeconds = 10) {
+      state.autoScrollEnabled = active;
+      state.autoScrollAccum = 0;
+      if (active) {
+        state.autoScrollDelayRemaining = delaySeconds;
+      } else {
+        state.autoScrollDelayRemaining = 0;
+      }
+      updateAutoScrollButtonUI();
+    }
+
+    function updateAutoScrollButtonUI() {
+      const btn = document.getElementById('autoScrollToggleBtn');
+      const dot = document.getElementById('autoScrollDot');
+      const lbl = document.getElementById('autoScrollLabel');
+      if (!btn || !dot || !lbl) return;
+      if (state.autoScrollEnabled) {
+        btn.className = 'bg-emerald-600/25 text-emerald-200 border border-emerald-500/50 hover:bg-emerald-600/35 font-bold px-2 py-1 rounded-lg flex items-center gap-1.5 transition';
+        if (state.autoScrollDelayRemaining > 0) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+          lbl.textContent = `Auto-Scroll: ${Math.ceil(state.autoScrollDelayRemaining)}s`;
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+          lbl.textContent = 'Auto-Scroll: AN';
+        }
+      } else {
+        btn.className = 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold px-2 py-1 rounded-lg flex items-center gap-1.5 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        lbl.textContent = 'Auto-Scroll: AUS';
+      }
+    }
+
+    // --- 8. Live Audio Playback Engine (Zero-Latency Synchronous Trigger) ---
+
+    function getPlaybackKey(tabIndex, gridPos) {
+      return `${tabIndex}:${gridPos}`;
+    }
+
+    function triggerPad(tabIndex, gridPos) {
+      const panel = state.panels[tabIndex];
+      const media = panel ? panel.media.get(gridPos) : null;
+
+      loadTextForPad(tabIndex, gridPos, false);
+
+      if (!media) {
+        openEditModal(tabIndex, gridPos);
+        return;
+      }
+
+      if (media.useAsGlobalFadeButton) {
+        fadeOutAllTracks(1500);
+        return;
+      }
+
+      const key = getPlaybackKey(tabIndex, gridPos);
+
+      if (state.activePlaybacks.has(key)) {
+        stopSingleTrack(key);
+        return;
+      }
+
+      if (!media.audioUrl) {
+        if (state.audioAllList.length === 0) {
+          showToast('Bitte zuerst oben auf "Ordner Auto-Scan" klicken und deinen Music-Ordner wählen!', 'warn');
+        } else {
+          showToast(`Keine Audiodatei gefunden für "${extractBaseFileName(media.filePath) || media.title}"`, 'warn');
+        }
+        return;
+      }
+
+      if (!state.overlapMode) {
+        stopAllTracks();
+      }
+
+      // Acquire a clean, recycled HTMLAudioElement from the bounded pool
+      const audio = acquirePooledAudio(media.audioUrl);
+
+      const startSec = media.startTime > 0 ? media.startTime / 1000 : 0;
+      const endSec = media.endTime > 0 ? media.endTime / 1000 : null;
+      const ampFactor = Math.min(2.0, Math.max(0, (media.amplify ?? 100) / 100));
+
+      if (isFinite(audio.duration) && audio.duration > 0) {
+        if (Math.abs(audio.currentTime - startSec) > 0.03) {
+          audio.currentTime = Math.min(startSec, audio.duration);
+        }
+        if (!media.clipDuration || media.clipDuration === '00:00') {
+          media.clipDuration = formatDuration(audio.duration);
+        }
+      } else {
+        audio.addEventListener(
+          'loadedmetadata',
+          () => {
+            if (startSec > 0 && startSec < audio.duration) {
+              audio.currentTime = startSec;
+            }
+            if ((!media.clipDuration || media.clipDuration === '00:00') && isFinite(audio.duration)) {
+              media.clipDuration = formatDuration(audio.duration);
+            }
+          },
+          { once: true }
+        );
+      }
+
+      audio.volume = Math.min(1, state.masterVolume * ampFactor);
+      audio.loop = Boolean(media.loop);
+      audio.playbackRate = 1.0;
+
+      const pbEntry = {
+        audio,
+        media,
+        tabIndex,
+        gridPos,
+        startSec,
+        endSec,
+        ampFactor,
+        pitchController: null
+      };
+
+      audio.onended = () => {
+        if (!media.loop) {
+          stopSingleTrack(key);
+        }
+      };
+
+      state.activePlaybacks.set(key, pbEntry);
+
+      const totalSemitones = Math.max(-12, Math.min(12, Math.round((Number(media.pitch) || 0) + state.livePitchSemitones)));
+
+      if (totalSemitones === 0) {
+        // Synchronous immediate playback at 0 ST without waiting for any Promise tick
+        audio.play().catch((err) => {
+          console.error('Playback error:', err);
+          showToast('Audio konnte nicht abgespielt werden.', 'error');
+        });
+        attachPitchShifterToAudio(audio, 0).then((ctrl) => {
+          pbEntry.pitchController = ctrl;
+        });
+      } else {
+        attachPitchShifterToAudio(audio, totalSemitones)
+          .then((ctrl) => {
+            pbEntry.pitchController = ctrl;
+            return audio.play();
+          })
+          .catch((err) => {
+            console.error('Playback error:', err);
+            showToast('Audio konnte nicht abgespielt werden.', 'error');
+          });
+      }
+
+
+
+      setAutoScrollActive(true, 10);
+      updateLiveUI();
+    }
+
+    function applyPitchToPlayback(pb, totalSemitones) {
+      if (!pb) return;
+      const clamped = Math.max(-12, Math.min(12, Number(totalSemitones) || 0));
+      if (pb.audio) pb.audio.playbackRate = 1.0;
+      if (pb.pitchController && typeof pb.pitchController.setSemitones === 'function') {
+        pb.pitchController.setSemitones(clamped);
+      }
+    }
+
+    function updateAllActivePlaybacksPitch() {
+      const btn = document.getElementById('livePitchResetBtn');
+      if (btn) {
+        const sign = state.livePitchSemitones > 0 ? '+' : '';
+        btn.textContent = `${sign}${state.livePitchSemitones} ST`;
+        btn.className =
+          state.livePitchSemitones === 0
+            ? 'bg-slate-800/80 hover:bg-slate-700 text-sky-300 px-1.5 py-0.5 rounded font-mono-num text-[11px] font-bold min-w-[42px] text-center transition'
+            : 'bg-indigo-600/35 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-400/50 px-1.5 py-0.5 rounded font-mono-num text-[11px] font-bold min-w-[42px] text-center transition';
+      }
+      for (const pb of state.activePlaybacks.values()) {
+        applyPitchToPlayback(pb, (pb.media.pitch || 0) + state.livePitchSemitones);
+      }
+    }
+
+    function stopSingleTrack(key) {
+      const pb = state.activePlaybacks.get(key);
+      if (pb) {
+        const hadWebAudio = Boolean(pb.pitchController && pb.pitchController.isGraphBuilt && pb.pitchController.isGraphBuilt());
+        if (pb.pitchController && typeof pb.pitchController.fadeOutAndDisconnect === 'function') {
+          pb.pitchController.fadeOutAndDisconnect();
+        }
+        if (pb.audio) {
+          pb.audio.onended = null;
+          releasePooledAudio(pb.audio, hadWebAudio);
+        }
+        state.activePlaybacks.delete(key);
+      }
+      updateLiveUI();
+    }
+
+    function stopAllTracks() {
+      for (const key of Array.from(state.activePlaybacks.keys())) {
+        stopSingleTrack(key);
+      }
+    }
+
+    function fadeOutAllTracks(durationMs = 1500) {
+      if (state.activePlaybacks.size === 0) return;
+      const steps = 20;
+      const interval = durationMs / steps;
+      const snapshot = Array.from(state.activePlaybacks.entries()).map(([k, pb]) => ({
+        key: k,
+        pb,
+        initialVol: pb.audio.volume
+      }));
+      let step = 0;
+      const timer = setInterval(() => {
+        step++;
+        const ratio = Math.max(0, 1 - step / steps);
+        for (const item of snapshot) {
+          item.pb.audio.volume = item.initialVol * ratio;
+        }
+        if (step >= steps) {
+          clearInterval(timer);
+          stopAllTracks();
+        }
+      }, interval);
+    }
+
+    function updateLiveUI() {
+      const grid = document.getElementById('padGrid');
+      if (!grid) return;
+      const cards = grid.querySelectorAll('[data-pad-pos]');
+      cards.forEach((card) => {
+        const pos = parseInt(card.dataset.padPos, 10);
+        const key = getPlaybackKey(state.activeTabIndex, pos);
+        const pb = state.activePlaybacks.get(key);
+        const isSelectedPad =
+          state.selectedTextPad &&
+          state.selectedTextPad.tabIndex === state.activeTabIndex &&
+          state.selectedTextPad.gridPos === pos;
+        const timerEl = card.querySelector('.pad-timer');
+        const progEl = card.querySelector('.pad-progress');
+
+        if (pb) {
+          card.classList.add('pad-playing', 'border-emerald-400');
+          if (pb.audio && isFinite(pb.audio.duration) && pb.audio.duration > 0) {
+            const endPoint = pb.endSec !== null ? Math.min(pb.endSec, pb.audio.duration) : pb.audio.duration;
+            const remaining = Math.max(0, endPoint - pb.audio.currentTime);
+            const span = Math.max(0.1, endPoint - pb.startSec);
+            const pct = Math.min(100, Math.max(0, ((pb.audio.currentTime - pb.startSec) / span) * 100));
+            if (timerEl) timerEl.textContent = `-${formatDuration(remaining)}`;
+            if (progEl) progEl.style.width = `${pct}%`;
+          }
+        } else if (isSelectedPad) {
+          card.classList.add('pad-playing', 'border-amber-400');
+          const panel = state.panels[state.activeTabIndex];
+          const media = panel ? panel.media.get(pos) : null;
+          if (timerEl && media) timerEl.textContent = media.clipDuration || '00:00';
+          if (progEl) progEl.style.width = '0%';
+        } else {
+          card.classList.remove('pad-playing', 'border-emerald-400', 'border-amber-400');
+          const panel = state.panels[state.activeTabIndex];
+          const media = panel ? panel.media.get(pos) : null;
+          if (timerEl && media) timerEl.textContent = media.clipDuration || '00:00';
+          if (progEl) progEl.style.width = '0%';
+        }
+      });
+    }
+
+    setInterval(() => {
+      if (state.activePlaybacks.size === 0) return;
+      for (const [key, pb] of state.activePlaybacks.entries()) {
+        if (pb.endSec !== null && pb.audio.currentTime >= pb.endSec) {
+          if (pb.media.loop) {
+            pb.audio.currentTime = pb.startSec;
+          } else {
+            stopSingleTrack(key);
+            continue;
+          }
+        }
+      }
+      updateLiveUI();
+    }, 80);
+
+    let lastScrollFrameTs = 0;
+    let lastDelayWholeSec = -1;
+    function autoScrollRafLoop(ts) {
+      if (lastScrollFrameTs && state.autoScrollEnabled) {
+        const dt = Math.min(0.1, (ts - lastScrollFrameTs) / 1000);
+        if (state.autoScrollDelayRemaining > 0) {
+          state.autoScrollDelayRemaining = Math.max(0, state.autoScrollDelayRemaining - dt);
+          const wholeSec = Math.ceil(state.autoScrollDelayRemaining);
+          if (wholeSec !== lastDelayWholeSec) {
+            lastDelayWholeSec = wholeSec;
+            updateAutoScrollButtonUI();
+          }
+        } else {
+          const editor = document.getElementById('padTextEditor');
+          if (editor && editor.scrollHeight > editor.clientHeight + 2) {
+            // Ultra-slow teleprompter curve: Tempo 1 = 1.5 px/s, Tempo 2 = 2.6 px/s, up to Tempo 10 = 18 px/s
+            const pxPerSec = 0.8 + Math.pow(state.autoScrollSpeed, 1.35) * 0.75;
+            state.autoScrollAccum += pxPerSec * dt;
+            if (state.autoScrollAccum >= 1) {
+              const step = Math.floor(state.autoScrollAccum);
+              editor.scrollTop += step;
+              state.autoScrollAccum -= step;
+            }
+          }
+        }
+      }
+      lastScrollFrameTs = ts;
+      requestAnimationFrame(autoScrollRafLoop);
+    }
+    requestAnimationFrame(autoScrollRafLoop);
+
+    // --- 9. Rendering Functions (Compact High-Density Pad Matrix) ---
+
+    function updateCategoryControlsUI() {
+      const container = document.getElementById('tabsContainer');
+      const wrapBtn = document.getElementById('toggleTabWrapBtn');
+      const wrapLbl = document.getElementById('toggleTabWrapLabel');
+      const matrixCountLbl = document.getElementById('categoryMatrixCountLabel');
+
+      if (matrixCountLbl) {
+        matrixCountLbl.textContent = `Alle (${state.panels.length})`;
+      }
+
+      if (container && wrapBtn && wrapLbl) {
+        if (state.tabsWrapped) {
+          container.className = 'flex-1 flex flex-wrap items-center gap-1 min-w-0';
+          wrapBtn.className = 'bg-emerald-600/25 text-emerald-200 border border-emerald-500/50 hover:bg-emerald-600/35 px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shrink-0 transition';
+          wrapLbl.textContent = '☰ Alle Zeilen';
+        } else {
+          container.className = 'flex-1 flex items-center gap-1.5 overflow-x-auto pb-0.5 min-w-0';
+          wrapBtn.className = 'bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 hover:text-white px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shrink-0 transition';
+          wrapLbl.textContent = '↔ 1 Zeile';
+        }
+      }
+    }
+
+    function renderCategoryMatrixModal() {
+      const grid = document.getElementById('categoryMatrixGrid');
+      const heading = document.getElementById('categoryMatrixHeading');
+      const filterInput = document.getElementById('categoryMatrixFilterInput');
+      if (!grid) return;
+
+      const q = (filterInput ? filterInput.value : '').trim().toLowerCase();
+      if (heading) {
+        heading.textContent = `Alle Kategorien (${state.panels.length})`;
+      }
+
+      grid.innerHTML = '';
+      let matchCount = 0;
+
+      state.panels.forEach((panel, idx) => {
+        if (q && !panel.name.toLowerCase().includes(q)) return;
+        matchCount++;
+        const isActive = idx === state.activeTabIndex;
+        let linkedCount = 0;
+        for (const [, m] of panel.media.entries()) {
+          if (m && m.audioUrl) linkedCount++;
+        }
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `text-left p-2.5 rounded-xl border transition flex flex-col justify-between gap-1.5 ${
+          isActive
+            ? 'bg-sky-600 text-white border-sky-400 shadow-lg shadow-sky-600/25'
+            : 'bg-slate-900/90 hover:bg-slate-800 text-slate-100 border-slate-800 hover:border-slate-600'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1 text-[10px] font-mono-num ${isActive ? 'text-sky-100' : 'text-slate-400'}">
+            <span>#${idx + 1}</span>
+            <span class="px-1.5 py-0.2 rounded ${isActive ? 'bg-sky-800/80 text-white' : 'bg-slate-800 text-slate-300'}">${panel.media.size} Pads</span>
+          </div>
+          <div class="text-xs font-extrabold leading-snug break-words line-clamp-2">${escapeXml(panel.name)}</div>
+          <div class="text-[10px] font-mono-num ${isActive ? 'text-sky-100/90' : 'text-emerald-400/90'}">
+            ${linkedCount} / ${panel.media.size} Audio bereit
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          state.activeTabIndex = idx;
+          state.highlightedPadPos = null;
+          closeCategoryMatrixModal();
+          renderTabs();
+          renderGrid();
+          syncTextViewerToActiveTab(idx);
+        });
+        grid.appendChild(card);
+      });
+
+      if (matchCount === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">Keine Kategorie passend zu "${escapeXml(q)}" gefunden.</div>`;
+      }
+    }
+
+    function openCategoryMatrixModal() {
+      const modal = document.getElementById('categoryMatrixModal');
+      const filterInput = document.getElementById('categoryMatrixFilterInput');
+      const clearBtn = document.getElementById('clearCategoryFilterBtn');
+      if (filterInput) filterInput.value = '';
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderCategoryMatrixModal();
+      modal.classList.remove('hidden');
+      if (filterInput) setTimeout(() => filterInput.focus(), 30);
+    }
+
+    function closeCategoryMatrixModal() {
+      document.getElementById('categoryMatrixModal').classList.add('hidden');
+    }
+
+    function syncTextViewerToActiveTab(tabIndex) {
+      const panel = state.panels[tabIndex];
+      if (!panel) return;
+      const sortedPositions = Array.from(panel.media.keys()).sort((a, b) => a - b);
+      if (sortedPositions.length > 0) {
+        const preferredPos =
+          sortedPositions.find((pos) => {
+            const m = panel.media.get(pos);
+            return m && (m.textContent || m.linkedTextFileName);
+          }) ?? sortedPositions[0];
+        loadTextForPad(tabIndex, preferredPos, false);
+      } else {
+        loadTextForPad(tabIndex, 0, false);
+      }
+      updateLiveUI();
+    }
+
+    function renderTabs() {
+      const container = document.getElementById('tabsContainer');
+      updateCategoryControlsUI();
+      container.innerHTML = '';
+
+      const compactClass = state.tabsWrapped
+        ? 'px-2 py-0.5 rounded-md text-[11px] gap-1'
+        : 'px-2.5 py-1 rounded-lg text-xs gap-1.5 shrink-0';
+
+      state.panels.forEach((panel, idx) => {
+        const isActive = idx === state.activeTabIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.tabIdx = String(idx);
+        btn.className = `group relative font-bold transition flex items-center border ${compactClass} ${
+          isActive
+            ? 'bg-sky-600 text-white border-sky-400 shadow-sm shadow-sky-600/25'
+            : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:bg-slate-800 hover:text-white'
+        }`;
+        btn.innerHTML = `
+          <span class="truncate max-w-[155px]">${escapeXml(panel.name)}</span>
+          <span class="text-[10px] font-mono-num px-1 rounded ${isActive ? 'bg-sky-800/80 text-sky-100' : 'bg-slate-800 text-slate-400'}">${panel.media.size}</span>
+        `;
+        btn.addEventListener('click', () => {
+          state.activeTabIndex = idx;
+          state.highlightedPadPos = null;
+          renderTabs();
+          renderGrid();
+          syncTextViewerToActiveTab(idx);
+        });
+        container.appendChild(btn);
+      });
+
+      const addTabBtn = document.createElement('button');
+      addTabBtn.type = 'button';
+      addTabBtn.className = `${
+        state.tabsWrapped ? 'px-2 py-0.5 rounded-md text-[11px]' : 'px-2.5 py-1 rounded-lg text-xs shrink-0'
+      } font-bold bg-slate-900/60 hover:bg-slate-800 text-slate-400 hover:text-sky-300 border border-dashed border-slate-700 transition`;
+      addTabBtn.textContent = '+ Tab';
+      addTabBtn.title = 'Neue Kategorie / neuen Tab anlegen';
+      addTabBtn.addEventListener('click', () => {
+        const nextIdx = state.panels.length;
+        state.panels.push({ index: nextIdx, name: `Tab ${nextIdx + 1}`, media: new Map() });
+        state.activeTabIndex = nextIdx;
+        renderTabs();
+        renderGrid();
+        syncTextViewerToActiveTab(nextIdx);
+      });
+      container.appendChild(addTabBtn);
+
+      if (!state.tabsWrapped) {
+        const activeBtn = container.querySelector(`[data-tab-idx="${state.activeTabIndex}"]`);
+        if (activeBtn) {
+          activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        }
+      }
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('padGrid');
+      const cols = Math.max(1, Math.min(16, state.cols));
+      const rows = Math.max(1, Math.min(20, state.rows));
+      const totalSlots = rows * cols;
+
+      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      grid.innerHTML = '';
+
+      const panel = state.panels[state.activeTabIndex];
+      if (!panel) return;
+
+      const q = state.searchQuery.trim().toLowerCase();
+
+      for (let pos = 0; pos < totalSlots; pos++) {
+        const media = panel.media.get(pos);
+        const padEl = document.createElement('div');
+        padEl.dataset.padPos = String(pos);
+
+        const isDimmedBySearch =
+          q && (!media || !media.title.toLowerCase().includes(q));
+        const isHighlighted = state.highlightedPadPos === pos;
+
+        if (!media) {
+          padEl.className = `pad-empty-slot pad-touch-ready relative rounded-lg border border-slate-800/70 bg-[#121622]/70 hover:bg-[#181e2e] hover:border-slate-700 transition min-h-[46px] sm:min-h-[50px] px-1.5 py-1 flex flex-col justify-between cursor-pointer ${
+            isDimmedBySearch ? 'opacity-25' : ''
+          }`;
+          padEl.innerHTML = `
+            <div class="flex items-center justify-between text-[9px] font-mono-num text-slate-600 leading-none">
+              <span>#${pos + 1}</span>
+              <span class="opacity-0 hover:opacity-100 text-sky-400">+</span>
+            </div>
+            <div class="text-[10px] text-slate-600/80 text-center my-auto leading-none">Leer</div>
+          `;
+          padEl.addEventListener('click', () => openEditModal(state.activeTabIndex, pos));
+          padEl.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            openEditModal(state.activeTabIndex, pos);
+          });
+          attachPadDropHandlers(padEl, pos);
+          grid.appendChild(padEl);
+          continue;
+        }
+
+        const bgHex = oleOrArgbToHex(media.panelColor, '#1e293b');
+        const txtHex =
+          media.textColor && media.textColor !== '-1'
+            ? oleOrArgbToHex(media.textColor, getContrastTextColor(bgHex))
+            : getContrastTextColor(bgHex);
+        const hasAudio = Boolean(media.audioUrl);
+        const hasText = Boolean(media.linkedTextFileName || media.textContent);
+        const hasCustomStart = (media.startTime || 0) > 0;
+        const isTouchCapable = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+        padEl.draggable = !isTouchCapable;
+        padEl.style.backgroundColor = bgHex;
+        padEl.style.color = txtHex;
+        padEl.className = `pad-touch-ready group relative rounded-lg border transition-all min-h-[46px] sm:min-h-[50px] px-1.5 py-1 flex flex-col justify-between cursor-pointer overflow-hidden shadow-sm hover:brightness-110 ${
+          isHighlighted
+            ? 'border-amber-400 ring-2 ring-amber-400/70'
+            : hasAudio
+            ? 'border-white/20'
+            : 'border-rose-500/40 opacity-85'
+        } ${isDimmedBySearch ? 'opacity-25' : ''}`;
+
+        padEl.innerHTML = `
+          <div class="flex items-center justify-between gap-1 text-[9px] font-mono-num opacity-80 leading-none">
+            <div class="flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full ${hasAudio ? 'bg-emerald-400' : 'bg-rose-400'}"></span>
+              <span>#${pos + 1}</span>
+              ${hasText ? '<span class="px-1 rounded bg-black/30 text-[8px] font-bold">TXT</span>' : ''}
+              ${hasCustomStart ? `<span class="px-1 rounded bg-black/30 text-[8px] font-bold" title="Startpunkt gesetzt">${(media.startTime / 1000).toFixed(1)}s</span>` : ''}
+            </div>
+            <div class="flex items-center gap-1">
+              <span class="pad-timer">${escapeXml(media.clipDuration || '00:00')}</span>
+              <button type="button" class="pad-edit-btn opacity-0 group-hover:opacity-100 bg-black/40 hover:bg-black/70 rounded px-1 py-0.5 text-[9px] transition" title="Einstellungen / Song-Anfang">✎</button>
+            </div>
+          </div>
+          <div class="text-[11px] sm:text-xs font-extrabold leading-tight line-clamp-2 my-auto pt-0.5 break-words">
+            ${escapeXml(media.title)}
+          </div>
+          <div class="pad-progress absolute bottom-0 left-0 h-[3px] bg-emerald-400 transition-all duration-75" style="width: 0%"></div>
+        `;
+
+        // Pre-warm buffer & pre-seek on hover/touch for instant 0ms start
+        padEl.addEventListener('pointerenter', () => {
+          if (media.audioUrl) preparePreloadedAudio(media);
+        });
+
+        // Instant trigger on pointerdown (0ms on touch & mouse, without waiting for release)
+        let lastPointerDownTs = 0;
+        padEl.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          if (e.target.closest('.pad-edit-btn')) return;
+          if (e.pointerType !== 'mouse') {
+            padEl.draggable = false;
+          }
+          lastPointerDownTs = performance.now();
+          triggerPad(state.activeTabIndex, pos);
+        });
+
+        // Re-enable desktop drag only when using a mouse
+        padEl.addEventListener('pointermove', (e) => {
+          if (e.pointerType === 'mouse' && !padEl.draggable) {
+            padEl.draggable = true;
+          }
+        });
+
+        padEl.addEventListener('dragstart', (e) => {
+          if (performance.now() - lastPointerDownTs < 120) {
+            // Allow desktop drag while keeping audio trigger clean
+          }
+          state.dragSourcePos = pos;
+          padEl.classList.add('opacity-50');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(pos));
+          }
+        });
+
+        padEl.addEventListener('dragend', () => {
+          state.dragSourcePos = null;
+          padEl.classList.remove('opacity-50');
+        });
+
+        attachPadDropHandlers(padEl, pos);
+
+        padEl.addEventListener('click', (e) => {
+          if (e.target.closest('.pad-edit-btn')) {
+            e.stopPropagation();
+            openEditModal(state.activeTabIndex, pos);
+          }
+        });
+
+        padEl.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          openEditModal(state.activeTabIndex, pos);
+        });
+
+        grid.appendChild(padEl);
+      }
+
+      updateLiveUI();
+    }
+
+    function attachPadDropHandlers(padEl, targetPos) {
+      padEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) {
+          e.dataTransfer.dropEffect = state.dragSourcePos !== null ? 'move' : 'copy';
+        }
+        padEl.classList.add('ring-2', 'ring-sky-400', 'scale-[1.02]');
+      });
+
+      padEl.addEventListener('dragleave', () => {
+        padEl.classList.remove('ring-2', 'ring-sky-400', 'scale-[1.02]');
+      });
+
+      padEl.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        padEl.classList.remove('ring-2', 'ring-sky-400', 'scale-[1.02]');
+
+        // Case A: External file(s) dropped directly onto this pad slot
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          const droppedFiles = Array.from(e.dataTransfer.files);
+          for (const f of droppedFiles) {
+            registerFileInPools(f, f.name);
+          }
+          await assignFilesToPadSlots(droppedFiles, state.activeTabIndex, targetPos, true);
+          return;
+        }
+
+        // Case B: Internal pad-to-pad Drag & Drop move / swap
+        const sourcePos = state.dragSourcePos;
+        state.dragSourcePos = null;
+        if (sourcePos === null || sourcePos === targetPos) return;
+
+        const panel = state.panels[state.activeTabIndex];
+        if (!panel) return;
+
+        const sourceMedia = panel.media.get(sourcePos);
+        if (!sourceMedia) return;
+        const targetMedia = panel.media.get(targetPos);
+
+        // Stop active playback on moved pads to avoid stale key bindings
+        stopSingleTrack(getPlaybackKey(state.activeTabIndex, sourcePos));
+        stopSingleTrack(getPlaybackKey(state.activeTabIndex, targetPos));
+
+        sourceMedia.gridPosition = targetPos;
+        panel.media.set(targetPos, sourceMedia);
+
+        if (targetMedia) {
+          targetMedia.gridPosition = sourcePos;
+          panel.media.set(sourcePos, targetMedia);
+          showToast(`Buttons #${sourcePos + 1} ↔ #${targetPos + 1} getauscht.`, 'info');
+        } else {
+          panel.media.delete(sourcePos);
+          showToast(`Button nach #${targetPos + 1} verschoben.`, 'info');
+        }
+
+        renderTabs();
+        renderGrid();
+      });
+    }
+
+    async function assignFilesToPadSlots(files, tabIndex, startPos, autoAdvance = true) {
+      const panel = state.panels[tabIndex];
+      if (!panel) return;
+      const totalSlots = state.rows * state.cols;
+      let currentPos = startPos;
+      let assignedCount = 0;
+
+      for (const file of files) {
+        const ext = getExtension(file.name);
+        const isAudio = AUDIO_EXTENSIONS.has(ext);
+        const isText = TEXT_EXTENSIONS.has(ext);
+        if (!isAudio && !isText) continue;
+
+        if (currentPos >= totalSlots) break;
+
+        let media = panel.media.get(currentPos);
+        if (!media) {
+          media = {
+            title: stripExtension(file.name),
+            filePath: `C:\\Users\\Polis Kallis\\Music\\${file.name}`,
+            panelColor: '-16777056',
+            textColor: '-1',
+            gridPosition: currentPos,
+            startTime: 0,
+            endTime: -1,
+            clipDuration: '00:00',
+            useAsGlobalFadeButton: false,
+            loop: false,
+            playMode: 0,
+            pitch: 0,
+            tempo: 0,
+            rate: 0,
+            amplify: 100,
+            fadeOutOverride: 'False',
+            fadeOutOverrideDur: '0',
+            fadeInOverride: 'False',
+            fadeInOverrideDur: '0',
+            shortcut: 'None',
+            audioUrl: null,
+            preloadedAudio: null,
+            linkedFileName: '',
+            linkedRelativePath: '',
+            matchType: 'manual',
+            matchScore: 1,
+            textContent: '',
+            linkedTextFileName: ''
+          };
+          panel.media.set(currentPos, media);
+        }
+
+        if (isAudio) {
+          const blobUrl = URL.createObjectURL(file);
+          media.title = stripExtension(file.name);
+          media.filePath = `C:\\Users\\Polis Kallis\\Music\\${file.name}`;
+          media.audioUrl = blobUrl;
+          media.preloadedAudio = null;
+          media.linkedFileName = file.name;
+          media.linkedRelativePath = file.name;
+          media.matchType = 'manual';
+          media.matchScore = 1;
+          media.startTime = 0;
+          media.endTime = -1;
+          preparePreloadedAudio(media);
+
+          // Also attach matching text if already in text pool
+          if (state.textAllList.length > 0) {
+            const textMatch = findBestPoolMatch(media, state.textExactMap, state.textNormMap, state.textAllList);
+            if (textMatch) {
+              media.linkedTextFileName = textMatch.entry.name;
+              media.textContent = await readTextEntryContent(textMatch.entry);
+            }
+          }
+        } else if (isText) {
+          const content = await readTextEntryContent({ file, name: file.name });
+          media.linkedTextFileName = file.name;
+          media.textContent = content;
+        }
+
+        assignedCount++;
+        if (autoAdvance) {
+          currentPos++;
+        } else {
+          break;
+        }
+      }
+
+      await runAutoMatching();
+      state.activeTabIndex = tabIndex;
+      state.highlightedPadPos = startPos;
+      renderAll();
+      loadTextForPad(tabIndex, startPos, false);
+      showToast(`${assignedCount} Datei(en) ab Button #${startPos + 1} gesetzt!`, 'success');
+    }
+
+    function openAssignFileModal(files) {
+      state.pendingAssignFiles = files;
+      const summaryEl = document.getElementById('assignFilesSummary');
+      const tabSelect = document.getElementById('assignTargetTabSelect');
+      const padSelect = document.getElementById('assignTargetPadSelect');
+
+      summaryEl.innerHTML = files
+        .map((f) => `<div class="truncate">• ${escapeXml(f.name)}</div>`)
+        .join('');
+
+      tabSelect.innerHTML = state.panels
+        .map((p, idx) => `<option value="${idx}" ${idx === state.activeTabIndex ? 'selected' : ''}>${escapeXml(p.name)} (${p.media.size} belegt)</option>`)
+        .join('');
+
+      const populatePadOptions = (tIdx) => {
+        const panel = state.panels[tIdx];
+        const totalSlots = state.rows * state.cols;
+        let firstEmpty = 0;
+        let foundEmpty = false;
+        const opts = [];
+        for (let i = 0; i < totalSlots; i++) {
+          const existing = panel ? panel.media.get(i) : null;
+          if (!existing && !foundEmpty) {
+            firstEmpty = i;
+            foundEmpty = true;
+          }
+          const label = existing ? `#${i + 1} — [Belegt: ${escapeXml(existing.title)}]` : `#${i + 1} — (Frei)`;
+          opts.push(`<option value="${i}">${label}</option>`);
+        }
+        padSelect.innerHTML = opts.join('');
+        padSelect.value = String(firstEmpty);
+      };
+
+      populatePadOptions(state.activeTabIndex);
+      tabSelect.onchange = () => populatePadOptions(parseInt(tabSelect.value, 10) || 0);
+
+      document.getElementById('assignFileModal').classList.remove('hidden');
+    }
+
+    function closeAssignFileModal() {
+      document.getElementById('assignFileModal').classList.add('hidden');
+      state.pendingAssignFiles = [];
+    }
+
+    function renderAll() {
+      renderTabs();
+      renderGrid();
+      if (
+        !state.selectedTextPad ||
+        state.selectedTextPad.tabIndex !== state.activeTabIndex
+      ) {
+        syncTextViewerToActiveTab(state.activeTabIndex);
+      } else {
+        loadTextForPad(state.selectedTextPad.tabIndex, state.selectedTextPad.gridPos, false);
+      }
+    }
+
+    // --- 10. Pad Edit Modal Logic & Graphical Waveform ---
+
+    let sharedAudioCtx = null;
+
+    async function decodeAndBuildWaveform(audioUrl) {
+      const statusEl = document.getElementById('cueWaveformStatus');
+      state.waveformPeaks = null;
+      if (!audioUrl) {
+        if (statusEl) {
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = 'Keine Audiodatei verknüpft (nur Zeit-Eingabe möglich)';
+        }
+        drawCueWaveform();
+        return;
+      }
+
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = 'Analysiere Wellenform...';
+      }
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!sharedAudioCtx && AudioCtx) {
+          sharedAudioCtx = new AudioCtx();
+        }
+        const resp = await fetch(audioUrl);
+        const arrayBuf = await resp.arrayBuffer();
+        const audioBuf = await sharedAudioCtx.decodeAudioData(arrayBuf);
+        const raw = audioBuf.getChannelData(0);
+        const totalSamples = raw.length;
+        const numBuckets = 1600;
+        const blockSize = Math.max(1, Math.floor(totalSamples / numBuckets));
+        const peaks = new Float32Array(numBuckets);
+
+        for (let i = 0; i < numBuckets; i++) {
+          const start = i * blockSize;
+          const end = Math.min(totalSamples, start + blockSize);
+          let maxVal = 0;
+          const step = Math.max(1, Math.floor((end - start) / 64));
+          for (let j = start; j < end; j += step) {
+            const abs = Math.abs(raw[j]);
+            if (abs > maxVal) maxVal = abs;
+          }
+          peaks[i] = maxVal;
+        }
+
+        state.waveformPeaks = peaks;
+        state.waveformDurationMs = Math.round(audioBuf.duration * 1000);
+        const slider = document.getElementById('editStartRangeSlider');
+        if (slider && state.waveformDurationMs > 0) {
+          slider.max = state.waveformDurationMs;
+        }
+        document.getElementById('editTrackTotalDurDisplay').textContent = formatDuration(audioBuf.duration);
+        if (statusEl) statusEl.classList.add('hidden');
+        drawCueWaveform();
+      } catch (err) {
+        console.warn('Waveform decode error:', err);
+        if (statusEl) {
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = 'Wellenform konnte nicht dekodiert werden';
+        }
+        drawCueWaveform();
+      }
+    }
+
+    function drawCueWaveform() {
+      const canvas = document.getElementById('cueWaveformCanvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(10, Math.floor(rect.width * dpr));
+      const h = Math.max(10, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle center baseline & time grid
+      const midY = h / 2;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 1 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, midY);
+      ctx.lineTo(w, midY);
+      ctx.stroke();
+
+      const totalMs =
+        state.waveformDurationMs > 0
+          ? state.waveformDurationMs
+          : Math.max(1000, Number(document.getElementById('editStartRangeSlider').max) || 60000);
+      const visibleMs = Math.max(1000, totalMs / (state.waveformZoom || 1));
+      const startMs = parseInt(document.getElementById('editStartTimeInput').value, 10) || 0;
+
+      // Draw vertical second markers
+      const secStep = visibleMs <= 8000 ? 0.5 : visibleMs <= 25000 ? 1 : visibleMs <= 90000 ? 5 : 15;
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.font = `${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
+      for (let s = secStep; s * 1000 < visibleMs; s += secStep) {
+        const x = ((s * 1000) / visibleMs) * w;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+        ctx.fillText(`${s}s`, x + 3 * dpr, h - 4 * dpr);
+      }
+
+      // Draw waveform bars
+      if (state.waveformPeaks && state.waveformPeaks.length > 0) {
+        const peaks = state.waveformPeaks;
+        const visibleRatio = Math.min(1, visibleMs / totalMs);
+        const visibleBuckets = Math.max(1, Math.floor(peaks.length * visibleRatio));
+        const barCount = Math.min(visibleBuckets, Math.floor(w / (2 * dpr)));
+        const barW = w / barCount;
+
+        for (let i = 0; i < barCount; i++) {
+          const bucketIdx = Math.min(peaks.length - 1, Math.floor((i / barCount) * visibleBuckets));
+          const amp = peaks[bucketIdx];
+          const barMs = (i / barCount) * visibleMs;
+          const isSkippedSilence = barMs < startMs;
+
+          const barH = Math.max(2 * dpr, amp * (h * 0.86));
+          ctx.fillStyle = isSkippedSilence ? 'rgba(100, 116, 139, 0.35)' : '#38bdf8';
+          ctx.fillRect(i * barW, midY - barH / 2, Math.max(1, barW - 0.6 * dpr), barH);
+        }
+      }
+
+      // Shade skipped intro region before Cue-Point
+      const cueX = Math.max(0, Math.min(w, (startMs / visibleMs) * w));
+      if (cueX > 0) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+        ctx.fillRect(0, 0, cueX, h);
+      }
+
+      // Draw Cue-Point (Song Start) vertical line & flag
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(cueX, 0);
+      ctx.lineTo(cueX, h);
+      ctx.stroke();
+
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(cueX, 0, 44 * dpr, 14 * dpr);
+      ctx.fillStyle = '#022c22';
+      ctx.font = `bold ${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
+      ctx.fillText('START', cueX + 5 * dpr, 10 * dpr);
+
+      // Draw live playhead cursor when previewing
+      if (state.previewAudio && !state.previewAudio.paused) {
+        const playMs = state.previewAudio.currentTime * 1000;
+        const playX = (playMs / visibleMs) * w;
+        if (playX >= 0 && playX <= w) {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(playX, 0);
+          ctx.lineTo(playX, h);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function openEditModal(tabIndex, gridPos) {
+      state.editingTarget = { tabIndex, gridPos };
+      const panel = state.panels[tabIndex];
+      const media = panel ? panel.media.get(gridPos) : null;
+
+      stopCuePreviewAudio();
+      state.pendingDirectAudio = null;
+      state.waveformZoom = 1;
+      state.waveformDurationMs = 0;
+      document.getElementById('waveZoomLabel').textContent = '1×';
+
+      const linkedStatusEl = document.getElementById('editLinkedFileStatus');
+      if (linkedStatusEl) {
+        if (media && media.audioUrl) {
+          linkedStatusEl.classList.remove('hidden');
+          linkedStatusEl.textContent = `✓ Verknüpft: ${media.linkedFileName || extractBaseFileName(media.filePath)}`;
+        } else {
+          linkedStatusEl.classList.add('hidden');
+          linkedStatusEl.textContent = '';
+        }
+      }
+
+      const startMs = media ? media.startTime || 0 : 0;
+      document.getElementById('editModalHeading').textContent = `${panel ? panel.name : 'Tab'} — Button #${gridPos + 1} bearbeiten`;
+      document.getElementById('editTitleInput').value = media ? media.title : `Button ${gridPos + 1}`;
+      document.getElementById('editFilePathInput').value = media ? media.filePath : 'C:\\Users\\Polis Kallis\\Music\\';
+      document.getElementById('editPanelColorInput').value = oleOrArgbToHex(media ? media.panelColor : '-16777056', '#1e293b');
+      document.getElementById('editTextColorInput').value = oleOrArgbToHex(media ? media.textColor : '-1', '#ffffff');
+      document.getElementById('editStartTimeInput').value = startMs;
+      document.getElementById('editEndTimeInput').value = media ? media.endTime : -1;
+      document.getElementById('editPitchInput').value = media ? media.pitch || 0 : 0;
+      document.getElementById('editAmplifyInput').value = media ? media.amplify : 100;
+      document.getElementById('editShortcutInput').value = media && media.shortcut !== 'None' ? media.shortcut : '';
+      document.getElementById('editLoopCheckbox').checked = media ? Boolean(media.loop) : false;
+      document.getElementById('editGlobalFadeCheckbox').checked = media ? Boolean(media.useAsGlobalFadeButton) : false;
+
+      const slider = document.getElementById('editStartRangeSlider');
+      slider.max = Math.max(60000, startMs + 15000);
+      slider.value = startMs;
+      syncCueStartDisplays(startMs);
+      document.getElementById('editTrackTotalDurDisplay').textContent = media && media.clipDuration ? media.clipDuration : '00:00';
+
+      document.getElementById('editPadModal').classList.remove('hidden');
+      decodeAndBuildWaveform(media ? media.audioUrl : null);
+    }
+
+    function syncCueStartDisplays(ms) {
+      const safeMs = Math.max(0, Math.round(Number(ms) || 0));
+      document.getElementById('editStartTimeInput').value = safeMs;
+      const slider = document.getElementById('editStartRangeSlider');
+      if (safeMs > Number(slider.max)) slider.max = safeMs + 10000;
+      slider.value = safeMs;
+      document.getElementById('editStartSecDisplay').textContent = `${(safeMs / 1000).toFixed(2)} s`;
+      drawCueWaveform();
+    }
+
+    function stopCuePreviewAudio() {
+      if (state.waveformRafId) {
+        cancelAnimationFrame(state.waveformRafId);
+        state.waveformRafId = null;
+      }
+      if (state.previewAudio) {
+        releasePooledAudio(state.previewAudio, true);
+        state.previewAudio = null;
+      }
+      const btn = document.getElementById('previewCueBtn');
+      const capBtn = document.getElementById('captureCueNowBtn');
+      if (btn) btn.textContent = '▶ Ab Start testen';
+      if (capBtn) capBtn.classList.add('hidden');
+      drawCueWaveform();
+    }
+
+    function closeEditModal() {
+      stopCuePreviewAudio();
+      document.getElementById('editPadModal').classList.add('hidden');
+      state.editingTarget = null;
+    }
+
+    // --- 11. Auto-Match Report & Path Repair Modal ---
+
+    function renderReportModal() {
+      const tbody = document.getElementById('reportTableBody');
+      tbody.innerHTML = '';
+
+      let exact = 0;
+      let fuzzy = 0;
+      let missing = 0;
+      let withText = 0;
+
+      const rowsData = [];
+
+      state.panels.forEach((panel, tabIdx) => {
+        const sorted = Array.from(panel.media.keys()).sort((a, b) => a - b);
+        for (const pos of sorted) {
+          const m = panel.media.get(pos);
+          if (!m) continue;
+          const isLinked = Boolean(m.audioUrl);
+          if (!isLinked) missing++;
+          else if (m.matchType === 'exact') exact++;
+          else fuzzy++;
+
+          if (m.linkedTextFileName || m.textContent) withText++;
+
+          if (state.reportFilter === 'missing' && isLinked) continue;
+          if (state.reportFilter === 'exact' && (!isLinked || m.matchType !== 'exact')) continue;
+          if (state.reportFilter === 'fuzzy' && (!isLinked || m.matchType === 'exact')) continue;
+
+          rowsData.push({ panel, tabIdx, pos, m, isLinked });
+        }
+      });
+
+      document.getElementById('repExactCount').textContent = String(exact);
+      document.getElementById('repNormCount').textContent = String(fuzzy);
+      document.getElementById('repMissingCount').textContent = String(missing);
+      document.getElementById('repTextCount').textContent = String(withText);
+
+      const displayLimit = Math.min(rowsData.length, 400);
+      for (let i = 0; i < displayLimit; i++) {
+        const { panel, tabIdx, pos, m, isLinked } = rowsData[i];
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/40';
+
+        const statusBadge = !isLinked
+          ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">Fehlt</span>'
+          : m.matchType === 'exact'
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Exakt</span>'
+          : `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">${Math.round((m.matchScore || 0.9) * 100)}%</span>`;
+
+        tr.innerHTML = `
+          <td class="py-1.5 px-2 font-mono-num text-slate-300">${escapeXml(panel.name)} #${pos + 1}</td>
+          <td class="py-1.5 px-2 font-semibold text-white max-w-[200px] truncate" title="${escapeXml(m.title)}">${escapeXml(m.title)}</td>
+          <td class="py-1.5 px-2">${statusBadge}</td>
+          <td class="py-1.5 px-2 font-mono-num text-slate-300 max-w-[220px] truncate" title="${escapeXml(m.linkedFileName || m.filePath)}">
+            ${escapeXml(m.linkedFileName || extractBaseFileName(m.filePath) || '—')}
+          </td>
+          <td class="py-1.5 px-2 font-mono-num text-indigo-300 max-w-[160px] truncate">
+            ${escapeXml(m.linkedTextFileName || (m.textContent ? 'Manuell' : '—'))}
+          </td>
+          <td class="py-1.5 px-2 text-right space-x-1 whitespace-nowrap">
+            ${isLinked ? `<button class="rep-preview-btn bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 px-2 py-0.5 rounded font-bold">▶</button>` : ''}
+            <label class="cursor-pointer inline-block bg-sky-600/25 hover:bg-sky-600/45 text-sky-200 border border-sky-500/40 px-2 py-0.5 rounded font-bold" title="Audiodatei direkt diesem Button zuweisen">
+              📁 MP3
+              <input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" class="rep-file-input hidden" />
+            </label>
+            <button class="rep-jump-btn bg-slate-800 hover:bg-slate-700 text-sky-300 px-2 py-0.5 rounded font-bold">Pad</button>
+          </td>
+        `;
+
+        const repFileInput = tr.querySelector('.rep-file-input');
+        if (repFileInput) {
+          repFileInput.addEventListener('change', async (ev) => {
+            const file = ev.target.files && ev.target.files[0];
+            if (!file) return;
+            registerFileInPools(file, file.name);
+            const url = URL.createObjectURL(file);
+            m.audioUrl = url;
+            m.preloadedAudio = null;
+            m.linkedFileName = file.name;
+            m.linkedRelativePath = file.name;
+            m.matchType = 'manual';
+            m.matchScore = 1;
+            preparePreloadedAudio(m);
+            await runAutoMatching();
+            renderReportModal();
+            renderTabs();
+            renderGrid();
+            showToast(`"${file.name}" direkt mit "${m.title}" verknüpft!`, 'success');
+          });
+        }
+
+        const prevBtn = tr.querySelector('.rep-preview-btn');
+        if (prevBtn) {
+          prevBtn.addEventListener('click', () => {
+            if (state.previewAudio) {
+              state.previewAudio.pause();
+              state.previewAudio = null;
+            }
+            state.previewAudio = new Audio(m.audioUrl);
+            state.previewAudio.volume = state.masterVolume;
+            state.previewAudio.play();
+          });
+        }
+
+        tr.querySelector('.rep-jump-btn').addEventListener('click', () => {
+          document.getElementById('reportModal').classList.add('hidden');
+          state.activeTabIndex = tabIdx;
+          state.highlightedPadPos = pos;
+          loadTextForPad(tabIdx, pos, false);
+          renderTabs();
+          renderGrid();
+        });
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    // --- 12. Event Listeners & Initialization ---
+
+    // XML Import
+    document.getElementById('xmlFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await readXmlFileWithEncoding(file);
+        await parseXmlPlaylist(text, file.name);
+      } catch (err) {
+        console.error(err);
+        showToast('Fehler beim Lesen der XML-Datei.', 'error');
+      }
+      e.target.value = '';
+    });
+
+    // Manual Re-Match Button
+    document.getElementById('rematchBtn').addEventListener('click', async () => {
+      if (state.audioAllList.length === 0 && state.textAllList.length === 0) {
+        showToast('Pool ist leer — starte zuerst "Ordner Auto-Scan".', 'warn');
+        startFolderAutoScan();
+        return;
+      }
+      const stats = await runAutoMatching();
+      renderAll();
+      showToast(`Abgleich fertig: ${stats.linkedAudio} / ${stats.totalPads} Audios verknüpft!`, 'success');
+    });
+
+    // XML Export
+    document.getElementById('exportXmlBtn').addEventListener('click', () => {
+      const xmlStr = buildXmlExportString();
+      const blob = new Blob([xmlStr], { type: 'application/xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const now = new Date();
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const timeStr = `${pad2(now.getHours())}-${pad2(now.getMinutes())}-${pad2(now.getSeconds())}`;
+      const dateStr = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getFullYear()}`;
+      const exportName = `Polis_${timeStr}_${dateStr}.xml`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = exportName;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`XML exportiert: ${exportName}`, 'success');
+    });
+
+    // Folder Auto-Scan
+    document.getElementById('scanFolderBtn').addEventListener('click', startFolderAutoScan);
+
+    document.getElementById('folderFallbackInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      const modal = document.getElementById('scanProgressModal');
+      modal.classList.remove('hidden');
+      document.getElementById('scanStatusText').textContent = `Indiziere ${files.length} Dateien...`;
+      document.getElementById('scanProgressBar').style.width = '40%';
+
+      let count = 0;
+      const discoveredXmlFiles = [];
+      for (const file of files) {
+        const ext = getExtension(file.name);
+        if (AUDIO_EXTENSIONS.has(ext) || TEXT_EXTENSIONS.has(ext)) {
+          registerFileInPools(file, file.webkitRelativePath || file.name);
+          count++;
+        } else if (ext === 'xml') {
+          discoveredXmlFiles.push(file);
+        }
+      }
+
+      const isOnlyDemo = state.panels.length === 1 && state.panels[0].name === 'Demo-Deck';
+      if (isOnlyDemo && discoveredXmlFiles.length > 0) {
+        const preferredXml =
+          discoveredXmlFiles.find((f) => /polis|jingle|playlist|snap/i.test(f.name)) || discoveredXmlFiles[0];
+        const xmlText = await readXmlFileWithEncoding(preferredXml);
+        await parseXmlPlaylist(xmlText, preferredXml.name);
+      }
+
+      document.getElementById('scanFileCounter').textContent = `${count} Dateien indiziert`;
+      document.getElementById('scanProgressBar').style.width = '100%';
+      const stats = await runAutoMatching();
+      modal.classList.add('hidden');
+      renderAll();
+      showToast(`Auto-Scan fertig: ${stats.linkedAudio} Audios & ${stats.linkedText} Texte verknüpft!`, 'success');
+      e.target.value = '';
+    });
+
+    // Multi Audio / Text File Import -> Ask user which target button to assign
+    document.getElementById('multiAudioInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      for (const f of files) {
+        registerFileInPools(f, f.name);
+      }
+      await runAutoMatching();
+      renderAll();
+      openAssignFileModal(files);
+      e.target.value = '';
+    });
+
+    // Assign File Modal Controls
+    document.getElementById('closeAssignModalBtn').addEventListener('click', closeAssignFileModal);
+    document.getElementById('cancelAssignModalBtn').addEventListener('click', () => {
+      showToast('Datei(en) im Audio-/Text-Pool gespeichert.', 'info');
+      closeAssignFileModal();
+    });
+    document.getElementById('confirmAssignModalBtn').addEventListener('click', async () => {
+      const files = state.pendingAssignFiles.slice();
+      const targetTab = parseInt(document.getElementById('assignTargetTabSelect').value, 10) || 0;
+      const targetPos = parseInt(document.getElementById('assignTargetPadSelect').value, 10) || 0;
+      const autoNext = document.getElementById('assignAutoNextCheckbox').checked;
+      closeAssignFileModal();
+      if (files.length > 0) {
+        await assignFilesToPadSlots(files, targetTab, targetPos, autoNext);
+      }
+    });
+
+    // Direct Audio File Picker inside Pad Edit Modal
+    document.getElementById('editPadDirectAudioInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      registerFileInPools(file, file.name);
+      const url = URL.createObjectURL(file);
+      state.pendingDirectAudio = {
+        url,
+        name: file.name
+      };
+      document.getElementById('editTitleInput').value = stripExtension(file.name);
+      document.getElementById('editFilePathInput').value = `C:\\Users\\Polis Kallis\\Music\\${file.name}`;
+      const linkedStatusEl = document.getElementById('editLinkedFileStatus');
+      if (linkedStatusEl) {
+        linkedStatusEl.classList.remove('hidden');
+        linkedStatusEl.textContent = `✓ Bereit zum Speichern: ${file.name}`;
+      }
+      syncCueStartDisplays(0);
+      decodeAndBuildWaveform(url);
+      showToast(`Song "${file.name}" geladen — jetzt "Speichern" klicken!`, 'success');
+      e.target.value = '';
+    });
+
+    // Pin / Unpin Category Tabs Bar
+    document.getElementById('pinTabsBtn').addEventListener('click', () => {
+      state.tabsPinned = !state.tabsPinned;
+      const nav = document.getElementById('tabNavBar');
+      const btn = document.getElementById('pinTabsBtn');
+      const lbl = document.getElementById('pinTabsLabel');
+      if (state.tabsPinned) {
+        nav.classList.add('sticky', 'top-[88px]', 'z-20', 'shadow-md');
+        btn.className = 'bg-sky-600/25 text-sky-300 border border-sky-500/50 hover:bg-sky-600/35 px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shrink-0 transition';
+        lbl.textContent = 'PIN: AN';
+      } else {
+        nav.classList.remove('sticky', 'top-[88px]', 'z-20', 'shadow-md');
+        btn.className = 'bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 hover:text-slate-200 px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 shrink-0 transition';
+        lbl.textContent = 'PIN: AUS';
+      }
+    });
+
+    // Multi-Row Wrap vs. Single-Row Toggle + Horizontal Mouse-Wheel Scroll
+    document.getElementById('toggleTabWrapBtn').addEventListener('click', () => {
+      state.tabsWrapped = !state.tabsWrapped;
+      renderTabs();
+    });
+
+    document.getElementById('tabsContainer').addEventListener(
+      'wheel',
+      (e) => {
+        if (!state.tabsWrapped && e.deltaY !== 0) {
+          e.preventDefault();
+          e.currentTarget.scrollLeft += e.deltaY;
+        }
+      },
+      { passive: false }
+    );
+
+    // All Categories Matrix Overlay Modal Controls
+    document.getElementById('openCategoryMatrixBtn').addEventListener('click', openCategoryMatrixModal);
+    document.getElementById('closeCategoryMatrixBtn').addEventListener('click', closeCategoryMatrixModal);
+    document.getElementById('categoryMatrixModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeCategoryMatrixModal();
+    });
+    document.getElementById('categoryMatrixFilterInput').addEventListener('input', (e) => {
+      const clearBtn = document.getElementById('clearCategoryFilterBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !e.target.value.trim());
+      renderCategoryMatrixModal();
+    });
+    document.getElementById('clearCategoryFilterBtn').addEventListener('click', () => {
+      const filterInput = document.getElementById('categoryMatrixFilterInput');
+      if (filterInput) {
+        filterInput.value = '';
+        filterInput.focus();
+      }
+      document.getElementById('clearCategoryFilterBtn').classList.add('hidden');
+      renderCategoryMatrixModal();
+    });
+
+    // Teleprompter Auto-Scroll Controls
+    document.getElementById('autoScrollToggleBtn').addEventListener('click', () => {
+      setAutoScrollActive(!state.autoScrollEnabled, 0);
+    });
+
+    document.getElementById('autoScrollResetBtn').addEventListener('click', () => {
+      const editor = document.getElementById('padTextEditor');
+      if (editor) editor.scrollTop = 0;
+      state.autoScrollAccum = 0;
+      setAutoScrollActive(true, 10);
+    });
+
+    document.getElementById('autoScrollSpeedSlider').addEventListener('input', (e) => {
+      state.autoScrollSpeed = parseInt(e.target.value, 10) || 2;
+      document.getElementById('autoScrollSpeedVal').textContent = String(state.autoScrollSpeed);
+    });
+
+    // Fullscreen Text Viewer Toggle
+    function applyCurrentEditorFontSize() {
+      const editor = document.getElementById('padTextEditor');
+      if (!editor) return;
+      const effectiveSize = state.textFullscreen
+        ? Math.round(state.textFontSize * 2.11)
+        : state.textFontSize;
+      editor.style.fontSize = `${effectiveSize}px`;
+    }
+
+    function setTextPanelFullscreen(fullscreen) {
+      state.textFullscreen = Boolean(fullscreen);
+      const panel = document.getElementById('textViewerPanel');
+      const btn = document.getElementById('textFullscreenBtn');
+      const editor = document.getElementById('padTextEditor');
+      const fontDecBtn = document.getElementById('textFontDecBtn');
+      const fontIncBtn = document.getElementById('textFontIncBtn');
+      if (!panel || !btn) return;
+      if (state.textFullscreen) {
+        state.textPanelVisible = true;
+        panel.classList.remove('hidden', 'w-full', 'lg:w-[370px]', 'xl:w-[420px]', 'rounded-2xl', 'lg:sticky', 'lg:top-[132px]', 'lg:max-h-[calc(100vh-144px)]');
+        panel.classList.add('fixed', 'inset-0', 'z-50', 'w-screen', 'h-screen', 'rounded-none');
+        if (editor) editor.classList.add('px-6', 'sm:px-14', 'py-5');
+        if (fontDecBtn) {
+          fontDecBtn.classList.remove('px-3.5', 'py-1', 'text-[11px]', 'min-w-[44px]');
+          fontDecBtn.classList.add('px-6', 'py-1.5', 'text-sm', 'min-w-[72px]');
+        }
+        if (fontIncBtn) {
+          fontIncBtn.classList.remove('px-3.5', 'py-1', 'text-[11px]', 'min-w-[44px]');
+          fontIncBtn.classList.add('px-6', 'py-1.5', 'text-sm', 'min-w-[72px]');
+        }
+        btn.textContent = '✕ Vollbild beenden';
+      } else {
+        panel.classList.remove('fixed', 'inset-0', 'z-50', 'w-screen', 'h-screen', 'rounded-none');
+        panel.classList.add('w-full', 'lg:w-[370px]', 'xl:w-[420px]', 'rounded-2xl', 'lg:sticky', 'lg:top-[132px]', 'lg:max-h-[calc(100vh-144px)]');
+        if (editor) editor.classList.remove('px-6', 'sm:px-14', 'py-5');
+        if (fontDecBtn) {
+          fontDecBtn.classList.remove('px-6', 'py-1.5', 'text-sm', 'min-w-[72px]');
+          fontDecBtn.classList.add('px-3.5', 'py-1', 'text-[11px]', 'min-w-[44px]');
+        }
+        if (fontIncBtn) {
+          fontIncBtn.classList.remove('px-6', 'py-1.5', 'text-sm', 'min-w-[72px]');
+          fontIncBtn.classList.add('px-3.5', 'py-1', 'text-[11px]', 'min-w-[44px]');
+        }
+        btn.textContent = '⛶ Vollbild';
+      }
+      applyCurrentEditorFontSize();
+    }
+
+    document.getElementById('textFullscreenBtn').addEventListener('click', () => {
+      setTextPanelFullscreen(!state.textFullscreen);
+    });
+
+    // Dark / Light Theme Toggle (Header & Fullscreen Text Bar)
+    function setLightMode(isLight) {
+      state.lightMode = Boolean(isLight);
+      const htmlEl = document.documentElement;
+      const headerBtn = document.getElementById('themeToggleBtn');
+      const headerLbl = document.getElementById('themeToggleLabel');
+      const textBtn = document.getElementById('textThemeToggleBtn');
+
+      if (state.lightMode) {
+        htmlEl.classList.remove('dark');
+        htmlEl.classList.add('light');
+        if (headerBtn) {
+          headerBtn.className = 'bg-slate-200 hover:bg-slate-300 text-slate-900 border border-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition';
+        }
+        if (headerLbl) headerLbl.textContent = '🌙 Dunkel';
+        if (textBtn) {
+          textBtn.className = 'bg-slate-200 hover:bg-slate-300 text-slate-900 border border-slate-300 px-2 py-1 rounded-lg text-[10px] font-bold transition';
+          textBtn.textContent = '🌙 Dunkel';
+        }
+      } else {
+        htmlEl.classList.remove('light');
+        htmlEl.classList.add('dark');
+        if (headerBtn) {
+          headerBtn.className = 'bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition';
+        }
+        if (headerLbl) headerLbl.textContent = '☀ Hell';
+        if (textBtn) {
+          textBtn.className = 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-2 py-1 rounded-lg text-[10px] font-bold transition';
+          textBtn.textContent = '☀ Hell';
+        }
+      }
+    }
+
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      setLightMode(!state.lightMode);
+    });
+
+    document.getElementById('textThemeToggleBtn').addEventListener('click', () => {
+      setLightMode(!state.lightMode);
+    });
+
+    // Synchronized Text / Lyrics Panel Controls
+    document.getElementById('toggleTextPanelBtn').addEventListener('click', () => {
+      if (state.textFullscreen) {
+        setTextPanelFullscreen(false);
+        return;
+      }
+      state.textPanelVisible = !state.textPanelVisible;
+      document.getElementById('textViewerPanel').classList.toggle('hidden', !state.textPanelVisible);
+    });
+
+    document.getElementById('textFontIncBtn').addEventListener('click', () => {
+      state.textFontSize = Math.min(34, state.textFontSize + 2);
+      applyCurrentEditorFontSize();
+    });
+
+    document.getElementById('textFontDecBtn').addEventListener('click', () => {
+      state.textFontSize = Math.max(12, state.textFontSize - 2);
+      applyCurrentEditorFontSize();
+    });
+
+    document.getElementById('padTextEditor').addEventListener('input', () => {
+      if (state.selectedTextPad) {
+        document.getElementById('savePadTextBtn').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('savePadTextBtn').addEventListener('click', () => {
+      if (!state.selectedTextPad) return;
+      const { tabIndex, gridPos } = state.selectedTextPad;
+      const panel = state.panels[tabIndex];
+      const media = panel ? panel.media.get(gridPos) : null;
+      if (media) {
+        media.textContent = document.getElementById('padTextEditor').value;
+        document.getElementById('savePadTextBtn').classList.add('hidden');
+        renderGrid();
+        showToast('Text für dieses Pad gespeichert.', 'success');
+      }
+    });
+
+    document.getElementById('singlePadTextInput').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (!state.selectedTextPad) {
+        showToast('Bitte zuerst ein Pad auswählen.', 'warn');
+        return;
+      }
+      const { tabIndex, gridPos } = state.selectedTextPad;
+      const panel = state.panels[tabIndex];
+      const media = panel ? panel.media.get(gridPos) : null;
+      if (!media) {
+        showToast('Bitte zuerst ein belegtes Pad auswählen.', 'warn');
+        return;
+      }
+      const content = await readTextEntryContent({ file, name: file.name });
+      media.linkedTextFileName = file.name;
+      media.textContent = content;
+      loadTextForPad(tabIndex, gridPos, true);
+      renderGrid();
+      showToast(`Text "${file.name}" verknüpft.`, 'success');
+      e.target.value = '';
+    });
+
+    // Global Search across all tabs
+    const searchInput = document.getElementById('globalSearchInput');
+    const searchDropdown = document.getElementById('searchDropdown');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim();
+      state.searchQuery = q;
+      clearSearchBtn.classList.toggle('hidden', !q);
+      renderGrid();
+
+      if (!q) {
+        searchDropdown.classList.add('hidden');
+        return;
+      }
+
+      const lower = q.toLowerCase();
+      const hits = [];
+      state.panels.forEach((panel, tabIdx) => {
+        for (const [pos, m] of panel.media.entries()) {
+          if (
+            m.title.toLowerCase().includes(lower) ||
+            (m.linkedFileName && m.linkedFileName.toLowerCase().includes(lower))
+          ) {
+            hits.push({ panel, tabIdx, pos, m });
+            if (hits.length >= 25) break;
+          }
+        }
+      });
+
+      if (hits.length === 0) {
+        searchDropdown.innerHTML = `<div class="px-3 py-2 text-xs text-slate-400">Keine Treffer gefunden</div>`;
+      } else {
+        searchDropdown.innerHTML = hits
+          .map(
+            (h, idx) => `
+            <button type="button" data-hit-idx="${idx}" class="w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center justify-between gap-2 text-xs">
+              <span class="font-bold text-slate-100 truncate">${escapeXml(h.m.title)}</span>
+              <span class="text-[10px] font-mono-num text-sky-400 shrink-0">${escapeXml(h.panel.name)} #${h.pos + 1}</span>
+            </button>
+          `
+          )
+          .join('');
+        searchDropdown.querySelectorAll('[data-hit-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const hit = hits[parseInt(btn.dataset.hitIdx, 10)];
+            state.activeTabIndex = hit.tabIdx;
+            state.highlightedPadPos = hit.pos;
+            searchDropdown.classList.add('hidden');
+            loadTextForPad(hit.tabIdx, hit.pos, false);
+            renderTabs();
+            renderGrid();
+          });
+        });
+      }
+      searchDropdown.classList.remove('hidden');
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      state.searchQuery = '';
+      state.highlightedPadPos = null;
+      clearSearchBtn.classList.add('hidden');
+      searchDropdown.classList.add('hidden');
+      renderGrid();
+    });
+
+    // Grid Dimensions
+    document.getElementById('rowsInput').addEventListener('change', (e) => {
+      state.rows = Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 10));
+      renderGrid();
+    });
+    document.getElementById('colsInput').addEventListener('change', (e) => {
+      state.cols = Math.max(1, Math.min(16, parseInt(e.target.value, 10) || 9));
+      renderGrid();
+    });
+
+    // Transport Controls
+    document.getElementById('playModeToggleBtn').addEventListener('click', (e) => {
+      state.overlapMode = !state.overlapMode;
+      e.target.textContent = state.overlapMode ? 'Modus: OVERLAP' : 'Modus: SINGLE';
+    });
+
+    document.getElementById('fadeAllBtn').addEventListener('click', () => fadeOutAllTracks(1500));
+    document.getElementById('stopAllBtn').addEventListener('click', stopAllTracks);
+
+    // Live Pitch Controls (- / Reset / +)
+    document.getElementById('livePitchDownBtn').addEventListener('click', () => {
+      state.livePitchSemitones = Math.max(-6, state.livePitchSemitones - 1);
+      updateAllActivePlaybacksPitch();
+    });
+    document.getElementById('livePitchUpBtn').addEventListener('click', () => {
+      state.livePitchSemitones = Math.min(6, state.livePitchSemitones + 1);
+      updateAllActivePlaybacksPitch();
+    });
+    document.getElementById('livePitchResetBtn').addEventListener('click', () => {
+      state.livePitchSemitones = 0;
+      updateAllActivePlaybacksPitch();
+    });
+
+    document.getElementById('masterVolumeSlider').addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      state.masterVolume = val / 100;
+      document.getElementById('masterVolumeLabel').textContent = `${val}%`;
+      for (const pb of state.activePlaybacks.values()) {
+        pb.audio.volume = Math.min(1, state.masterVolume * pb.ampFactor);
+      }
+    });
+
+    document.getElementById('closeBannerBtn').addEventListener('click', () => {
+      document.getElementById('importStatusBanner').classList.add('hidden');
+    });
+
+    // Report Modal Controls
+    document.getElementById('openReportBtn').addEventListener('click', () => {
+      renderReportModal();
+      document.getElementById('reportModal').classList.remove('hidden');
+    });
+    document.getElementById('closeReportModalBtn').addEventListener('click', () => {
+      if (state.previewAudio) {
+        state.previewAudio.pause();
+        state.previewAudio = null;
+      }
+      document.getElementById('reportModal').classList.add('hidden');
+    });
+
+    document.querySelectorAll('.report-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.reportFilter = btn.dataset.reportFilter;
+        document.querySelectorAll('.report-filter-btn').forEach((b) => {
+          b.className = 'report-filter-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-1 rounded-lg font-semibold';
+        });
+        btn.className = 'report-filter-btn bg-sky-600 text-white px-2.5 py-1 rounded-lg font-bold';
+        renderReportModal();
+      });
+    });
+
+    document.getElementById('applyBasePathBtn').addEventListener('click', () => {
+      let base = document.getElementById('windowsBasePathInput').value.trim();
+      if (base && !base.endsWith('\\') && !base.endsWith('/')) base += '\\';
+      let updated = 0;
+      for (const panel of state.panels) {
+        for (const [, m] of panel.media.entries()) {
+          if (m.linkedRelativePath) {
+            m.filePath = base + m.linkedRelativePath.replace(/\//g, '\\');
+            updated++;
+          } else if (m.linkedFileName) {
+            m.filePath = base + m.linkedFileName;
+            updated++;
+          }
+        }
+      }
+      renderReportModal();
+      showToast(`${updated} Dateipfade auf neuen Basispfad aktualisiert.`, 'success');
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const lines = ['Tab;Pad;Titel;Status;Verknuepftes_Audio;Verknuepfter_Text;XML_Pfad'];
+      state.panels.forEach((panel) => {
+        for (const [pos, m] of panel.media.entries()) {
+          lines.push(
+            [
+              panel.name,
+              pos + 1,
+              `"${(m.title || '').replace(/"/g, '""')}"`,
+              m.audioUrl ? m.matchType : 'Fehlt',
+              `"${(m.linkedFileName || '').replace(/"/g, '""')}"`,
+              `"${(m.linkedTextFileName || '').replace(/"/g, '""')}"`,
+              `"${(m.filePath || '').replace(/"/g, '""')}"`
+            ].join(';')
+          );
+        }
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'AutoMatch_Report.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Pad Edit Modal Controls
+    document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+    document.getElementById('cancelEditPadBtn').addEventListener('click', closeEditModal);
+
+    // Interactive Waveform Click / Drag & Zoom
+    (function setupWaveformInteractions() {
+      const canvas = document.getElementById('cueWaveformCanvas');
+      let isDraggingWave = false;
+
+      const updateCueFromPointer = (clientX) => {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const totalMs =
+          state.waveformDurationMs > 0
+            ? state.waveformDurationMs
+            : Math.max(1000, Number(document.getElementById('editStartRangeSlider').max) || 60000);
+        const visibleMs = Math.max(1000, totalMs / (state.waveformZoom || 1));
+        syncCueStartDisplays(Math.round(ratio * visibleMs));
+      };
+
+      canvas.addEventListener('mousedown', (e) => {
+        isDraggingWave = true;
+        updateCueFromPointer(e.clientX);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (isDraggingWave) updateCueFromPointer(e.clientX);
+      });
+      window.addEventListener('mouseup', () => {
+        isDraggingWave = false;
+      });
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) {
+          isDraggingWave = true;
+          updateCueFromPointer(e.touches[0].clientX);
+        }
+      }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => {
+        if (isDraggingWave && e.touches[0]) updateCueFromPointer(e.touches[0].clientX);
+      }, { passive: true });
+      canvas.addEventListener('touchend', () => {
+        isDraggingWave = false;
+      });
+
+      document.getElementById('waveZoomInBtn').addEventListener('click', () => {
+        state.waveformZoom = Math.min(16, state.waveformZoom * 2);
+        document.getElementById('waveZoomLabel').textContent = `${state.waveformZoom}×`;
+        drawCueWaveform();
+      });
+      document.getElementById('waveZoomOutBtn').addEventListener('click', () => {
+        state.waveformZoom = Math.max(1, state.waveformZoom / 2);
+        document.getElementById('waveZoomLabel').textContent = `${state.waveformZoom}×`;
+        drawCueWaveform();
+      });
+    })();
+
+    document.getElementById('editStartRangeSlider').addEventListener('input', (e) => {
+      syncCueStartDisplays(e.target.value);
+    });
+    document.getElementById('editStartTimeInput').addEventListener('input', (e) => {
+      syncCueStartDisplays(e.target.value);
+    });
+    document.querySelectorAll('.cue-nudge-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = parseInt(btn.dataset.cueNudge, 10) || 0;
+        const curr = parseInt(document.getElementById('editStartTimeInput').value, 10) || 0;
+        syncCueStartDisplays(Math.max(0, curr + delta));
+      });
+    });
+
+    document.getElementById('previewCueBtn').addEventListener('click', () => {
+      if (state.previewAudio) {
+        stopCuePreviewAudio();
+        return;
+      }
+      if (!state.editingTarget) return;
+      const { tabIndex, gridPos } = state.editingTarget;
+      const panel = state.panels[tabIndex];
+      const media = panel ? panel.media.get(gridPos) : null;
+      if (!media || !media.audioUrl) {
+        showToast('Für dieses Pad ist noch keine Audiodatei verknüpft.', 'warn');
+        return;
+      }
+      const startMs = parseInt(document.getElementById('editStartTimeInput').value, 10) || 0;
+      const pitchVal = parseInt(document.getElementById('editPitchInput').value, 10) || 0;
+      const audio = new Audio(media.audioUrl);
+      audio.volume = state.masterVolume;
+      audio.playbackRate = 1.0;
+      attachPitchShifterToAudio(audio, pitchVal + state.livePitchSemitones);
+      audio.addEventListener('loadedmetadata', () => {
+        const sec = startMs / 1000;
+        if (sec > 0 && sec < audio.duration) audio.currentTime = sec;
+      });
+      audio.addEventListener('ended', stopCuePreviewAudio);
+      audio.play();
+      state.previewAudio = audio;
+      document.getElementById('previewCueBtn').textContent = '⏹ Stop Test';
+      document.getElementById('captureCueNowBtn').classList.remove('hidden');
+
+      const animateWaveCursor = () => {
+        if (!state.previewAudio) return;
+        drawCueWaveform();
+        state.waveformRafId = requestAnimationFrame(animateWaveCursor);
+      };
+      state.waveformRafId = requestAnimationFrame(animateWaveCursor);
+    });
+
+    document.getElementById('captureCueNowBtn').addEventListener('click', () => {
+      if (!state.previewAudio) return;
+      const nowMs = Math.round(state.previewAudio.currentTime * 1000);
+      syncCueStartDisplays(nowMs);
+      showToast(`Song-Anfang auf ${(nowMs / 1000).toFixed(2)} s gesetzt!`, 'success');
+    });
+
+    document.getElementById('saveEditPadBtn').addEventListener('click', () => {
+      if (!state.editingTarget) return;
+      const { tabIndex, gridPos } = state.editingTarget;
+      const panel = state.panels[tabIndex];
+      if (!panel) return;
+
+      const existing = panel.media.get(gridPos) || {
+        gridPosition: gridPos,
+        clipDuration: '00:00',
+        playMode: 0,
+        pitch: 0,
+        tempo: 0,
+        rate: 0,
+        fadeOutOverride: 'False',
+        fadeOutOverrideDur: '0',
+        fadeInOverride: 'False',
+        fadeInOverrideDur: '0',
+        audioUrl: null,
+        preloadedAudio: null,
+        linkedFileName: '',
+        linkedRelativePath: '',
+        matchType: 'manual',
+        matchScore: 1,
+        textContent: '',
+        linkedTextFileName: ''
+      };
+
+      existing.title = document.getElementById('editTitleInput').value.trim() || `Button ${gridPos + 1}`;
+      existing.filePath = document.getElementById('editFilePathInput').value.trim();
+      if (state.pendingDirectAudio) {
+        existing.audioUrl = state.pendingDirectAudio.url;
+        existing.linkedFileName = state.pendingDirectAudio.name;
+        existing.linkedRelativePath = state.pendingDirectAudio.name;
+        existing.matchType = 'manual';
+        existing.matchScore = 1;
+        state.pendingDirectAudio = null;
+      }
+      existing.panelColor = String(hexToSignedArgb(document.getElementById('editPanelColorInput').value));
+      existing.textColor = String(hexToSignedArgb(document.getElementById('editTextColorInput').value));
+      existing.startTime = Math.max(0, parseInt(document.getElementById('editStartTimeInput').value, 10) || 0);
+      existing.endTime = parseInt(document.getElementById('editEndTimeInput').value, 10);
+      existing.pitch = parseInt(document.getElementById('editPitchInput').value, 10) || 0;
+      existing.amplify = parseFloat(document.getElementById('editAmplifyInput').value) || 100;
+      existing.shortcut = document.getElementById('editShortcutInput').value.trim() || 'None';
+      existing.loop = document.getElementById('editLoopCheckbox').checked;
+      existing.useAsGlobalFadeButton = document.getElementById('editGlobalFadeCheckbox').checked;
+      existing.preloadedAudio = null;
+
+      panel.media.set(gridPos, existing);
+      if (existing.audioUrl) preparePreloadedAudio(existing);
+      closeEditModal();
+      renderTabs();
+      renderGrid();
+      showToast('Pad gespeichert.', 'success');
+    });
+
+    document.getElementById('deletePadBtn').addEventListener('click', () => {
+      if (!state.editingTarget) return;
+      const { tabIndex, gridPos } = state.editingTarget;
+      const panel = state.panels[tabIndex];
+      if (panel) {
+        stopSingleTrack(getPlaybackKey(tabIndex, gridPos));
+        panel.media.delete(gridPos);
+      }
+      closeEditModal();
+      renderTabs();
+      renderGrid();
+      showToast('Pad geleert.', 'info');
+    });
+
+    // Keyboard Shortcuts (ESC = Close Modals / Exit Fullscreen Text / Stop All, pad shortcuts when not typing)
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (e.key === 'Escape') {
+        const catModal = document.getElementById('categoryMatrixModal');
+        if (catModal && !catModal.classList.contains('hidden')) {
+          closeCategoryMatrixModal();
+          return;
+        }
+        const editModal = document.getElementById('editPadModal');
+        if (editModal && !editModal.classList.contains('hidden')) {
+          closeEditModal();
+          return;
+        }
+        const reportModal = document.getElementById('reportModal');
+        if (reportModal && !reportModal.classList.contains('hidden')) {
+          if (state.previewAudio) {
+            state.previewAudio.pause();
+            state.previewAudio = null;
+          }
+          reportModal.classList.add('hidden');
+          return;
+        }
+        const assignModal = document.getElementById('assignFileModal');
+        if (assignModal && !assignModal.classList.contains('hidden')) {
+          closeAssignFileModal();
+          return;
+        }
+        if (state.textFullscreen) {
+          setTextPanelFullscreen(false);
+          return;
+        }
+        stopAllTracks();
+        return;
+      }
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      const pressed = e.key.toUpperCase();
+      const panel = state.panels[state.activeTabIndex];
+      if (!panel) return;
+      for (const [pos, m] of panel.media.entries()) {
+        if (m.shortcut && m.shortcut !== 'None' && m.shortcut.toUpperCase() === pressed) {
+          e.preventDefault();
+          triggerPad(state.activeTabIndex, pos);
+          break;
+        }
+      }
+    });
+
+    // Initialize with a clean starter deck ready for XML Import / Folder Scan
+    (function initStarterDeck() {
+      const starterMedia = new Map();
+      starterMedia.set(0, {
+        title: '01 Lioma Fyge Gm',
+        filePath: 'C:\\Users\\Polis Kallis\\Music\\01_Lioma_Fyge_Gm.mp3',
+        panelColor: '-16777056',
+        textColor: '-1',
+        gridPosition: 0,
+        startTime: 2879,
+        endTime: -1,
+        clipDuration: '08:17',
+        useAsGlobalFadeButton: false,
+        loop: false,
+        playMode: 0,
+        pitch: 0,
+        tempo: 0,
+        rate: 0,
+        amplify: 100,
+        fadeOutOverride: 'False',
+        fadeOutOverrideDur: '0',
+        fadeInOverride: 'False',
+        fadeInOverrideDur: '0',
+        shortcut: 'None',
+        audioUrl: null,
+        preloadedAudio: null,
+        linkedFileName: '',
+        linkedRelativePath: '',
+        matchType: 'none',
+        matchScore: 0,
+        textContent: 'Beispiel-Textvorschau:\nKlicke oben auf "XML Import" für deine Playlist und auf "Ordner Auto-Scan" für deine Musik- und Textdateien.\n\nSobald ein Button gestartet wird, läuft der Auto-Scroll hier im Fenster automatisch mit.',
+        linkedTextFileName: 'Hinweis.txt'
+      });
+
+      state.panels = [{ index: 0, name: 'Demo-Deck', media: starterMedia }];
+      renderAll();
+      loadTextForPad(0, 0, false);
+    })();
+  </script>
+</body>
+</html>
